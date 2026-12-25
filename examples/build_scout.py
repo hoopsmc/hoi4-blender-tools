@@ -1,5 +1,6 @@
 """Build a textured demonstration aircraft with the Blender exporter."""
 import json
+from math import radians
 from pathlib import Path
 import struct
 import sys
