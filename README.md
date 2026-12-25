@@ -31,20 +31,14 @@
   <img src="docs/images/banner.webp" width="100%" alt="HOI4 Blender Tools, with the Scout aircraft rendered in Blender">
 </p>
 
-<p align="center">
-  <img src="docs/images/turn.webp" width="720" alt="The Scout aircraft turning, rendered in Blender from its exported game file">
-</p>
-
-<p align="center"><sub>The Scout, an original model in this repository, written as a game mesh, opened again with the add-on and rendered in Blender.</sub></p>
-
 ## What it does
 
 <table>
   <tr>
     <td>
-      <a href="docs/images/import.webp"><img src="docs/images/import.webp" width="312" align="left" alt="The Scout aircraft opened from a game mesh file"></a>
+      <a href="docs/images/turn.webp"><img src="docs/images/turn.webp" width="312" align="left" alt="The Scout aircraft turning, rendered in Blender from its exported game file"></a>
       <b>Import</b><br>
-      Opens <code>.mesh</code> and <code>.anim</code> files with their materials, UVs, bones, weights, collision shapes and locators.
+      Opens <code>.mesh</code> and <code>.anim</code> files with their materials, UVs, bones, weights, collision shapes and locators. The Scout in these pictures is an original model in this repository, written as a game mesh and opened again with the add-on.
     </td>
   </tr>
   <tr>
