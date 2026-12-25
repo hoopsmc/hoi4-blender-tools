@@ -1,7 +1,7 @@
 """Column-vector rest and animation transforms for HOI4 and Blender."""
-from collections import Counter
 import numpy as np
 from .mesh import hierarchy, singular_binds, weighted_bones
+from .motion import match_tracks
 from .wire import FormatError
 
 BASIS = np.eye(4)[[0,2,1,3]]
@@ -76,14 +76,7 @@ class Rig:
         return result
 
     def track_order(self,clip):
-        if self.names == clip.names:
-            return tuple(range(len(self.names)))
-        if any(v>1 for v in Counter(self.names).values()) or any(v>1 for v in Counter(clip.names).values()):
-            raise FormatError("Duplicate names require matching rig and clip order")
-        ids = {n:i for i,n in enumerate(clip.names)}
-        if set(ids)!=set(self.names):
-            raise FormatError(f"Unmatched bones {sorted(set(ids)^set(self.names))}")
-        return tuple(ids[n] for n in self.names)
+        return match_tracks(self.names,clip.names,self.parents).order
 
     def world(self,clip,frame,mapping=None):
         mapping = self.track_order(clip) if mapping is None else mapping

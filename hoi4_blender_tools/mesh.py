@@ -17,6 +17,7 @@ class Corner:
     tangent: tuple = ()
     uv: tuple = ()
     weights: tuple = ()
+    helper_row: int | None = None
 
 
 def influences(pairs, *, where="vertex"):
@@ -56,13 +57,14 @@ def stream(triangles, material, *, name="stream", source=None):
             if c.weights:
                 if source is not None and not any(w for _,w in c.weights):
                     skin = source.one("skin")
-                    a = 4 * c.vertex
-                    if a < 0 or a+4 > len(skin.get("w")) or any(skin.get("w")[a:a+4]):
+                    a = 4 * c.helper_row if c.helper_row is not None else -1
+                    if (a < 0 or a+4 > len(skin.get("w")) or any(skin.get("w")[a:a+4])
+                            or (c.helper_row,tuple(skin.get("ix")[a:a+4])) not in skin.original_unweighted):
                         raise FormatError(f"{name}, vertex {c.vertex}: newly unweighted")
                     w = tuple(zip(skin.get("ix")[a:a+4], skin.get("w")[a:a+4]))
                 else:
                     w = influences(c.weights, where=f"{name}, vertex {c.vertex}")
-                c = Corner(c.vertex,c.position,c.normal,c.tangent,c.uv,w)
+                c = Corner(c.vertex,c.position,c.normal,c.tangent,c.uv,w,c.helper_row)
             indices.append(records.setdefault(c,len(records)))
     if not records or len(records) > 65535:
         raise FormatError(f"{name}: {len(records)} vertices, expected 1 to 65535 in one material")
@@ -89,6 +91,8 @@ def stream(triangles, material, *, name="stream", source=None):
         rows = [c.weights + ((-1, 0.0),) * (4-len(c.weights)) for c in ordered]
         skin.put("ix","i",(i for row in rows for i,w in row))
         skin.put("w","f",(w for row in rows for i,w in row))
+        skin.original_unweighted=frozenset(
+            (i,tuple(ix for ix,w in row)) for i,row in enumerate(rows) if not any(w for ix,w in row))
     same = source is not None and source.get("p") == result.get("p")
     if source is not None:
         recognized = {"p","n","ta","tri","boundingsphere"}
@@ -124,6 +128,8 @@ def stream(triangles, material, *, name="stream", source=None):
                     dest.blocks() or any(f.name not in {"ix","w","bones"} for f in dest.fields())):
                 if original.get("tri")!=source.get("tri") or len(original.get("p"))!=len(source.get("p")):
                     raise FormatError(f"{name}: unknown skin properties cannot be remapped")
+            if part.name=="skin":
+                dest.original_unweighted=part.original_unweighted
             for f in part.fields():
                 dest.put(f.name,f.kind,f.data)
         return original

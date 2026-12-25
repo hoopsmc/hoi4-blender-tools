@@ -1,5 +1,6 @@
 """Frame-major HOI4 local transforms. Bone ordinals survive duplicate display names."""
 from copy import deepcopy
+from collections import Counter
 from dataclasses import dataclass
 from math import floor, isfinite, sqrt
 from .wire import Document, Field, FormatError, numbers
@@ -68,6 +69,43 @@ class Track:
     offsets: tuple
 
 
+@dataclass(frozen=True)
+class TrackMapping:
+    order: tuple
+    alias: tuple | None = None
+
+    def warning(self):
+        if self.alias:
+            rig,clip=self.alias
+            return dict(severity="warning",code="ROOT_ALIAS",where="info[0]",
+                        message=f"Using clip root {clip} for skeleton root {rig}. Both names are preserved",
+                        rig=rig,clip=clip)
+
+
+def match_tracks(names,tracks,parents=None):
+    """Map each rig slot to a source track without guessing at arbitrary renames."""
+    names,tracks=tuple(names),tuple(tracks)
+    if not names or not tracks:
+        raise FormatError("Expected a nonempty skeleton and animation")
+    alias=None
+    known_root=((names[0],tracks[0])==("Root_source","Root")
+                or (names,tracks)==(("root",),("joint1",)))
+    if (parents is not None and len(parents)==len(names) and parents[0]==-1 and known_root
+            and Counter(names[1:])==Counter(tracks[1:]) and tracks[0] not in names[1:]):
+        alias=names[0],tracks[0]
+        names=(tracks[0],*names[1:])
+    if names==tracks:
+        return TrackMapping(tuple(range(len(names))),alias)
+    if Counter(names)!=Counter(tracks):
+        missing=list((Counter(names)-Counter(tracks)).elements())
+        extra=list((Counter(tracks)-Counter(names)).elements())
+        raise FormatError(f"Missing tracks {missing}, unexpected tracks {extra}")
+    if len(set(names))!=len(names):
+        raise FormatError("Repeated track names require the exact matching skeleton order")
+    index={name:i for i,name in enumerate(tracks)}
+    return TrackMapping(tuple(index[name] for name in names),alias)
+
+
 class Clip:
     def __init__(self, doc):
         self.doc = doc
@@ -76,7 +114,7 @@ class Clip:
         self.fps = require(info, "fps", "f", 1)[0]
         self.count = require(info, "sa", "i", 1)[0]
         joints = require(info, "j", "i", 1)[0]
-        if self.fps <= 0 or self.count < 1 or joints != len(info.blocks()):
+        if self.fps <= 0 or self.count < 1 or joints < 1 or joints != len(info.blocks()):
             raise FormatError("Invalid rate, frame count or track count")
         self.tracks = []
         self.stride = [0, 0, 0]
@@ -221,7 +259,7 @@ def _equivalent(value, original, slot, explicit):
     return all(abs(a - b) <= 2e-6 * max(1.0, abs(a), abs(b)) for a, b in zip(value, original))
 
 
-def rebake(source, names, fps, frames, *, changed=None):
+def rebake(source, names, fps, frames, *, changed=None, parents=None):
     """Overlay evaluated target-order local poses onto a copy of an imported clip.
 
     Explicit (target index, channel) edits bypass numerical noise filtering.
@@ -231,15 +269,8 @@ def rebake(source, names, fps, frames, *, changed=None):
     names = tuple(names)
     if not isfinite(fps) or fps <= 0:
         raise FormatError("Expected a positive clip rate")
-    if names == original.names:
-        targets = range(len(names))
-    else:
-        if len(set(names)) != len(names) or len(set(original.names)) != len(original.names):
-            raise FormatError("Repeated track names require the exact imported order")
-        if set(names) != set(original.names):
-            raise FormatError("Target bones do not match imported tracks")
-        by_name = {name: j for j, name in enumerate(names)}
-        targets = [by_name[name] for name in original.names]
+    mapping=match_tracks(names,original.names,parents)
+    targets=sorted(range(len(names)),key=mapping.order.__getitem__)
     changed = set(changed or ())
     if any(not 0 <= i < len(names) or key not in ("t", "q", "s") for i, key in changed):
         raise FormatError("Invalid changed bone or channel")

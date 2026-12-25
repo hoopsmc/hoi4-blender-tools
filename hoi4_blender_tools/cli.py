@@ -32,10 +32,11 @@ def main(argv=None):
         policy = dict(expected_fps=args.fps,roots=[args.file.parent,*args.texture_root],
                       overrides=overrides_for(args.file,args.gfx))
         if args.rig:
-            rig = api.check(wire.read(args.rig))
+            reference = wire.read(args.rig)
+            rig = api.check(reference)
             if rig.get("type")!="mesh" or not rig["ok"]:
                 raise ValueError("Invalid reference rig")
-            policy["expected_bones"] = rig["bones"]
+            policy["rig"] = reference
         if args.command=="roundtrip":
             if args.file.resolve()==args.out.resolve():
                 raise ValueError("Choose a separate output file")

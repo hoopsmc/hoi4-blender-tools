@@ -6,11 +6,29 @@ import math
 import os
 import tempfile
 from .wire import FormatError, loads, read
-from .mesh import inspect_mesh
-from .motion import Clip
+from .mesh import inspect_mesh, hierarchy
+from .motion import Clip, match_tracks
 
 
-def check(doc, *, expected_fps=None, expected_bones=None, roots=(), overrides=None, scale=None, up="Y"):
+def _rig_options(doc):
+    options=[]
+    for shape in doc.root.one("object").blocks():
+        bones,parents=hierarchy(shape)
+        slots=sorted(bones)
+        record=(tuple(bones[i].name for i in slots),tuple(parents[i] for i in slots))
+        if slots and record not in options:
+            options.append(record)
+    if not options:
+        raise FormatError("The reference mesh has no skeleton")
+    return options
+
+
+def check_pair(mesh_document,animation_document,**policy):
+    """Check a clip against the actual parentage and joint order of a mesh."""
+    return check(animation_document,rig=mesh_document,**policy)
+
+
+def check(doc, *, expected_fps=None, expected_bones=None, roots=(), overrides=None, scale=None, up="Y",rig=None):
     issues = []
     summary = {}
     try:
@@ -20,6 +38,8 @@ def check(doc, *, expected_fps=None, expected_bones=None, roots=(), overrides=No
         if mesh == motion or not children:
             raise FormatError("Expected one mesh or animation document")
         if mesh:
+            if rig is not None:
+                raise FormatError("A reference rig requires an animation as input")
             summary = inspect_mesh(doc,roots=roots,overrides=overrides,expected_bones=expected_bones,scale=scale,up=up)
             issues = summary.pop("issues")
             summary["type"] = "mesh"
@@ -28,10 +48,22 @@ def check(doc, *, expected_fps=None, expected_bones=None, roots=(), overrides=No
             summary = dict(type="anim",fps=clip.fps,samples=clip.count,bones=list(clip.names))
             if expected_fps is not None and (not math.isfinite(expected_fps) or abs(clip.fps-expected_fps)>0.001):
                 issues.append(dict(severity="error",code="FPS",where="info/fps",message="Unexpected clip rate",expected=expected_fps,observed=clip.fps))
-            if expected_bones is not None:
-                actual, expected = Counter(clip.names),Counter(expected_bones)
-                if actual!=expected:
-                    issues.append(dict(severity="error",code="BONE_SET",where="info",message="Missing or renamed animation tracks",missing=list((expected-actual).elements()),added=list((actual-expected).elements())))
+            if expected_bones is not None or rig is not None:
+                options=_rig_options(rig) if rig is not None else [(tuple(expected_bones),None)]
+                accepted=[]
+                reasons=[]
+                for names,parents in options:
+                    try:
+                        accepted.append(match_tracks(names,clip.names,parents))
+                    except FormatError as exc:
+                        reasons.append(str(exc))
+                if not accepted:
+                    expected,actual=Counter(options[0][0]),Counter(clip.names)
+                    issues.append(dict(severity="error",code="BONE_SET",where="info",
+                                       message=" / ".join(reasons),missing=list((expected-actual).elements()),
+                                       added=list((actual-expected).elements())))
+                elif all(mapping.alias for mapping in accepted):
+                    issues.append(accepted[0].warning())
             repeated = [name for name,n in Counter(clip.names).items() if n>1]
             if repeated:
                 issues.append(dict(severity="warning",code="REPEATED_NAMES",where="info",message="Keep track order and explicit target rig",bones=repeated))

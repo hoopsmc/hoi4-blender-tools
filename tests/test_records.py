@@ -5,6 +5,7 @@ import unittest
 
 from hoi4_blender_tools import api, wire, worker
 from hoi4_blender_tools.mesh import rig_layout, stream
+from hoi4_blender_tools.motion import bake, Clip, rebake, match_tracks
 from tests.test_core import quad
 
 
@@ -38,6 +39,56 @@ def model():
 
 
 class RecordTests(unittest.TestCase):
+    def test_infantry_root_is_an_alias_only_at_the_root(self):
+        self.assertEqual(match_tracks(["root"],["joint1"],[-1]).alias,("root","joint1"))
+        with self.assertRaises(wire.FormatError):
+            match_tracks(["root","arm"],["joint1","arm"],[-1,0])
+        doc=model()
+        for shape in doc.root.one("object").blocks():
+            a,b=shape.one("skeleton").blocks()
+            a.name,b.name="Root_source","pivot"
+            b.put("pa","i",[0])
+        pose=((0,0,0),(0,0,0,1),(1,))
+        clip=bake(["Root","pivot"],30,[[pose,pose],[pose,pose]])
+        result=api.check_pair(doc,clip)
+        self.assertTrue(result["ok"],result["issues"])
+        self.assertIn("ROOT_ALIAS",[r["code"] for r in result["issues"]])
+        shifted=((.25,0,0),(0,0,0,1),(1,))
+        edit=rebake(clip,["Root_source","pivot"],30,[[pose,pose],[shifted,pose]],parents=[-1,0])
+        self.assertEqual(Clip(edit).names,("Root","pivot"))
+        self.assertEqual(Clip(edit).pose(1)[0],shifted)
+        for shape in doc.root.one("object").blocks():
+            a,b=shape.one("skeleton").blocks()
+            a.name="renamed"
+        self.assertFalse(api.check_pair(doc,clip)["ok"])
+        for shape in doc.root.one("object").blocks():
+            a,b=shape.one("skeleton").blocks()
+            a.name="Root_source"
+            a.put("pa","i",[1])
+            b.put("pa","i",[-1])
+        self.assertFalse(api.check_pair(doc,clip)["ok"])
+
+    def test_helper_identity_survives_seams_and_deletion(self):
+        doc=model()
+        part=doc.root.one("object").blocks()[1].one("mesh")
+        part.one("skin").get("w")[12]=0
+        doc=wire.loads(doc.dumps())
+        shape=doc.root.one("object").blocks()[1]
+        part=shape.one("mesh")
+        mat,corners=quad()
+        a,b,c,d=[replace(v,weights=((0,1.0),)) for v in corners]
+        helper=replace(d,weights=((-1,0.0),),helper_row=3)
+        seam=replace(a,uv=((.2,0),(1,0)))
+        for faces in ([(a,b,c),(seam,c,helper)],[(a,c,replace(helper,vertex=2),)]):
+            source=shape.one("mesh")
+            edited=stream(faces,mat,source=part)
+            shape.replace(source,edited)
+            result=api.check(doc)
+            self.assertTrue(result["ok"],result["issues"])
+            self.assertTrue(api.prepare(doc)[1]["ok"])
+        with self.assertRaises(wire.FormatError):
+            stream([(a,c,replace(d,weights=((-1,0.0),)))],mat,source=part)
+
     def test_parent_ranking_and_collision_copy(self):
         doc=model()
         shapes=doc.root.one("object").blocks()
