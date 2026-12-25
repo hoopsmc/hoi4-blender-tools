@@ -56,7 +56,7 @@
   </tr>
   <tr>
     <td>
-      <a href="docs/images/check.webp"><img src="docs/images/check.webp" width="320" align="left" alt="Output of the check command for the Scout model"></a>
+      <a href="docs/images/check.webp"><img src="docs/images/check.webp" width="320" align="left" alt="The check command and its output for the Scout model"></a>
       <b>Check</b><br>
       Finds missing bones, invalid weights, loose vertices, unapplied scale and textures that cannot be found, before you start the game.
     </td>
@@ -86,9 +86,6 @@
 
 ## Install in three steps
 
-> [!TIP]
-> The 3D models workflow of [HOI4 Agentic Setup](https://github.com/hoopsmc/HOI4-Mod-Setup/releases/latest) installs the add-on for you, in Blender 5.1 or 5.2. To install it by hand:
-
 1. Download `hoi4_blender_tools-*.zip` from the [latest release](https://github.com/hoopsmc/hoi4-blender-tools/releases/latest). Do not unpack it.
 2. In Blender 5.1 or 5.2, open **Edit → Preferences → Get Extensions**, open the menu at the top right, choose **Install from Disk** and pick the ZIP.
 3. In the 3D Viewport press **N**, open the **HOI4** tab and import with **File → Import → Hearts of Iron IV (.mesh)**.
@@ -111,20 +108,31 @@ For a new model, select a mesh in Object Mode. Use **Set HOI4 Material** on each
 
 ## Try the Scout
 
-From a source checkout, run Blender with the command below. The [example](examples/build_scout.py) creates a new folder with an aircraft mesh and its textures: 17,536 triangles in 15 material groups. Open `scout/scout.mesh` from the import menu.
+From a source checkout, run Blender with the command below. The [example](examples/build_scout.py) creates a new folder with an aircraft mesh and its textures: 17,536 triangles in 15 material groups. Open `scout/scout.mesh` from the import menu. In PowerShell, replace each `\` at the end of a line with a backtick.
 
 ```sh
-blender --background --factory-startup --offline-mode --python-exit-code 1 --python examples/build_scout.py -- scout
+blender --background \
+  --factory-startup --offline-mode \
+  --python-exit-code 1 \
+  --python examples/build_scout.py \
+  -- scout
 ```
 
 ## Check files from a terminal
 
-In a source checkout with Python 3.11 or newer:
+Run these in a source checkout with Python 3.11 or newer. In PowerShell, replace each `\` at the end of a line with a backtick.
 
 ```sh
-python -m hoi4_blender_tools.cli check unit.mesh --gfx unit.gfx
-python -m hoi4_blender_tools.cli check unit_move.anim --rig unit.mesh --fps 30
-python -m hoi4_blender_tools.cli roundtrip unit.mesh --out unit_copy.mesh
+python -m hoi4_blender_tools.cli \
+  check unit.mesh --gfx unit.gfx
+
+python -m hoi4_blender_tools.cli \
+  check unit_move.anim \
+  --rig unit.mesh --fps 30
+
+python -m hoi4_blender_tools.cli \
+  roundtrip unit.mesh \
+  --out unit_copy.mesh
 ```
 
 Each command prints JSON and returns exit code 1 on a blocking error. Omit `--fps` to accept the rate in the file. The command-line writer requires a separate destination.
@@ -153,7 +161,7 @@ Downloads and docs for all HOI4 Factory tools are on [hoi4factory.app](https://h
   <tr>
     <td>
       <b><a href="https://github.com/hoopsmc/HOI4-Mod-Setup">HOI4 Agentic Setup</a></b><br>
-      The desktop app that prepares your mod for a coding agent and installs the tools.
+      The desktop app that prepares your mod for a coding agent.
     </td>
   </tr>
   <tr>
