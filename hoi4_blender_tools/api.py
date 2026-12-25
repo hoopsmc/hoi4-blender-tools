@@ -42,6 +42,7 @@ def check(doc, *, expected_fps=None, expected_bones=None, roots=(), overrides=No
                 raise FormatError("A reference rig requires an animation as input")
             summary = inspect_mesh(doc,roots=roots,overrides=overrides,expected_bones=expected_bones,scale=scale,up=up)
             issues = summary.pop("issues")
+            issues.extend(getattr(overrides,"issues",()))
             summary["type"] = "mesh"
         else:
             clip = Clip(doc)

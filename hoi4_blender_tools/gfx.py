@@ -7,7 +7,13 @@ _TOKENS = re.compile(r'#[^\r\n]*|"[^"]*"|[{}=]|[^\s{}="#]+')
 _KEYS = dict(texture_diffuse="diff", texture_normal="n", texture_specular="spec",shader="shader")
 
 
-def _entries(source):
+class Overrides(dict):
+    def __init__(self):
+        super().__init__()
+        self.issues=[]
+
+
+def _entries(source, *, issues=None, filename=".gfx"):
     stack = [[]]
     tokens = (m[0] for m in _TOKENS.finditer(source) if not m[0].startswith("#"))
     for key in tokens:
@@ -27,21 +33,25 @@ def _entries(source):
             stack.append(sub)
         else:
             stack[-1].append((key.lower(),val.strip('"')))
-    if len(stack) != 1:
+    if (len(stack)==2 and stack[0][-1][0]=="objecttypes" and issues is not None
+            and any(k=="pdxmesh" and isinstance(v,list) for k,v in stack[-1])):
+        issues.append(dict(severity="warning",code="GFX_EOF",where=filename,
+                           message="Unclosed objectTypes container. Using complete mesh definitions only"))
+    elif len(stack) != 1:
         raise FormatError("Incomplete .gfx block")
     return stack[0]
 
 
 def overrides_for(mesh, gfx_files):
     mesh = Path(mesh).resolve().as_posix().casefold()
-    found = {}
+    found = Overrides()
     for path in gfx_files:
         raw = Path(path).read_bytes()
         try:
             source = raw.decode("utf-8-sig")
         except UnicodeDecodeError:
             source = raw.decode("latin-1")
-        for group, children in _entries(source):
+        for group, children in _entries(source,issues=found.issues,filename=Path(path).name):
             if group != "objecttypes" or not isinstance(children,list):
                 continue
             for kind, body in children:

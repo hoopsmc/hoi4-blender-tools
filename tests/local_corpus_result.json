@@ -24,6 +24,35 @@
       "UNWEIGHTED": 7
     }
   },
+  "linked_animations": {
+    "alias_meshes": 25,
+    "animations": 1149,
+    "bindings": 12744,
+    "failures": [],
+    "invalid_pairs_rejected": [
+      {
+        "animation": "test_object_idle.anim",
+        "code": "BONE_SET",
+        "mesh": "test_object_compass.mesh"
+      },
+      {
+        "animation": "bomber_1_CAS_success.anim",
+        "code": "BONE_SET",
+        "mesh": "bomber_1_CAS.mesh"
+      }
+    ],
+    "meshes": 879,
+    "ok": true,
+    "pairs": 9758,
+    "passed": 9756,
+    "root_aliases": 838,
+    "shadowed_paths": 9,
+    "unresolved": {},
+    "warnings": {
+      "REPEATED_NAMES": 42,
+      "ROOT_ALIAS": 838
+    }
+  },
   "worker": {
     "failures": [],
     "results": {

@@ -6,10 +6,12 @@ One additional input, `CHI_sword_sabre_X.mesh`, declared 538,976,258 elements at
 
 The worker trial also exercises ordered list-valued trees and texture overrides on 10 meshes and 31 animations. Counts depend on the installed content. These are codec and preflight measurements. They do not measure Blender display or game playback.
 
+The link survey found 12,744 bindings and 9,758 distinct mesh and animation pairs. It resolved all paths and accepted 9,756 pairs, including 838 with a warning for a known root alias. Two shipped links disagree on a child name. The test expects a `BONE_SET` error only for the precise differences in `bomber_1_CAS_success.anim` and `test_object_idle.anim`. A renamed child must never be treated as a root alias.
+
 From the repository root, supply one game folder and one or more local fixture folders. Keep all assets outside the checkout.
 
 ```sh
 python -B -m tests.test_local_corpus GAME_FOLDER FIXTURES_A FIXTURES_B
 ```
 
-Add `--compare tests/local_corpus_result.json` only with the same input set. For game files alone use `python -B scripts/local_corpus.py GAME_FOLDER`. To repeat the Blender test on an empty scene, run `blender --background --factory-startup --offline-mode --python-exit-code 1 --python scripts/blender_smoke.py`. The smoke test creates its own model, material, armature, locator and action.
+Add `--compare tests/local_corpus_result.json` only with the same input set. For game files alone use `python -B scripts/local_corpus.py GAME_FOLDER --pairs`. To repeat the Blender test on an empty scene, run `blender --background --factory-startup --offline-mode --python-exit-code 1 --python scripts/blender_smoke.py`. The smoke test creates its own model, material, armature, locator and action.

@@ -4,6 +4,7 @@ from collections import Counter
 import json
 from pathlib import Path
 from scripts.local_corpus import verify
+from scripts.pair_corpus import verify_pairs
 
 
 def check(game, fixtures):
@@ -18,7 +19,8 @@ def check(game, fixtures):
         total.update(trial["results"])
         warnings.update(trial["warnings"])
         failures.extend(trial["failures"])
-    return {"installed_game":baseline,"worker":{"results":total,"warnings":warnings,"failures":failures}}
+    return {"installed_game":baseline,"worker":{"results":total,"warnings":warnings,"failures":failures},
+            "linked_animations":verify_pairs(game)}
 
 
 def main():
@@ -31,7 +33,8 @@ def main():
     print(json.dumps(report,indent=2,sort_keys=True))
     if args.compare and report!=json.loads(args.compare.read_text(encoding="utf-8")):
         raise SystemExit("Local corpus results differ from the selected baseline")
-    return int(any(not row["results"] or row["failures"] for row in report.values()))
+    return int(not report["linked_animations"]["ok"] or
+               any(not report[k]["results"] or report[k]["failures"] for k in ("installed_game","worker")))
 
 
 if __name__=="__main__":

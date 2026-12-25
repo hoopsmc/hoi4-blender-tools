@@ -73,10 +73,15 @@ def main():
     parser=argparse.ArgumentParser()
     parser.add_argument("root",type=Path)
     parser.add_argument("--fixtures",action="store_true",help="Also test the worker adapter and resolve .gfx texture references")
+    parser.add_argument("--pairs",action="store_true",help="Check mesh and clip links declared in .gfx and .asset files")
     args=parser.parse_args()
     report=verify(args.root,fixtures=args.fixtures)
+    if args.pairs:
+        from scripts.pair_corpus import verify_pairs
+        report["linked_animations"]=verify_pairs(args.root)
     print(json.dumps(report,indent=2))
-    return int(bool(report["failures"]) or not report["results"])
+    return int(bool(report["failures"]) or not report["results"]
+               or (args.pairs and not report["linked_animations"]["ok"]))
 
 
 if __name__=="__main__":
