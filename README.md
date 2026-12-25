@@ -2,6 +2,10 @@
 
 Open Hearts of Iron IV models and animations in Blender, edit them and export a copy for your mod. Check a mesh and its animation together before starting the game.
 
+![Blue and gold scout aircraft with a three-blade propeller and white wing stripes](docs/scout.png)
+
+Blender rendered this [Scout example](#try-an-original-model) after reopening the exported `.mesh` file. A second export produced an identical file with 17,536 triangles and 15 material groups.
+
 ## Install
 
 Choose the add-on ZIP from **Releases**. In Blender 5.1 or 5.2, open **Edit → Preferences → Get Extensions**, open the menu at the top right and choose **Install from Disk**. Select the ZIP without unpacking it.
