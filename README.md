@@ -28,6 +28,10 @@
 </p>
 
 <p align="center">
+  <img src="docs/images/banner.webp" width="100%" alt="HOI4 Blender Tools, with the Scout aircraft rendered in Blender">
+</p>
+
+<p align="center">
   <img src="docs/images/turn.webp" width="720" alt="The Scout aircraft turning, rendered in Blender from its exported game file">
 </p>
 
@@ -37,38 +41,44 @@
 
 <table>
   <tr>
-    <td width="50%" valign="top">
-      <a href="docs/images/import.webp"><img src="docs/images/import.webp" width="100%" alt="The Scout aircraft opened from a game mesh file"></a>
-      <h3>Import</h3>
+    <td>
+      <a href="docs/images/import.webp"><img src="docs/images/import.webp" width="360" align="left" alt="The Scout aircraft opened from a game mesh file"></a>
+      <b>Import</b><br>
       Opens <code>.mesh</code> and <code>.anim</code> files with their materials, UVs, bones, weights, collision shapes and locators.
     </td>
-    <td width="50%" valign="top">
-      <a href="docs/images/edit.webp"><img src="docs/images/edit.webp" width="100%" alt="The Scout aircraft with every edge of its 17,536 triangles drawn"></a>
-      <h3>Edit</h3>
+  </tr>
+  <tr>
+    <td>
+      <a href="docs/images/edit.webp"><img src="docs/images/edit.webp" width="360" align="left" alt="The Scout aircraft with every edge of its 17,536 triangles drawn"></a>
+      <b>Edit</b><br>
       Change the model with Blender's own tools. Rename parts and locators, set shaders and textures from the HOI4 panel, and edit animation tracks.
     </td>
   </tr>
   <tr>
-    <td width="50%" valign="top">
-      <a href="docs/images/check.webp"><img src="docs/images/check.webp" width="100%" alt="Output of the check command for the Scout model"></a>
-      <h3>Check</h3>
+    <td>
+      <a href="docs/images/check.webp"><img src="docs/images/check.webp" width="360" align="left" alt="Output of the check command for the Scout model"></a>
+      <b>Check</b><br>
       Finds missing bones, invalid weights, loose vertices, unapplied scale and textures that cannot be found, before you start the game.
     </td>
-    <td width="50%" valign="top">
-      <a href="docs/images/export.webp"><img src="docs/images/export.webp" width="100%" alt="The Scout aircraft seen from behind"></a>
-      <h3>Export</h3>
+  </tr>
+  <tr>
+    <td>
+      <a href="docs/images/export.webp"><img src="docs/images/export.webp" width="360" align="left" alt="The Scout aircraft seen from behind"></a>
+      <b>Export</b><br>
       Writes a copy for your mod. The Scout exported again without edits produced an identical file in Blender 5.2.2.
     </td>
   </tr>
   <tr>
-    <td width="50%" valign="top">
-      <a href="docs/images/distance.webp"><img src="docs/images/distance.webp" width="100%" alt="The Scout aircraft rendered small, as seen from far away"></a>
-      <h3>Preview at map distance</h3>
+    <td>
+      <a href="docs/images/distance.webp"><img src="docs/images/distance.webp" width="360" align="left" alt="The Scout aircraft rendered small, as seen from far away"></a>
+      <b>Preview at map distance</b><br>
       <b>Map Distance</b> shows the unit at about the size it has on the map. The preview uses Blender's lighting.
     </td>
-    <td width="50%" valign="top">
-      <a href="docs/images/terminal.webp"><img src="docs/images/terminal.webp" width="100%" alt="A round trip of the Scout mesh from the command line"></a>
-      <h3>Scripts and terminal</h3>
+  </tr>
+  <tr>
+    <td>
+      <a href="docs/images/terminal.webp"><img src="docs/images/terminal.webp" width="360" align="left" alt="A round trip of the Scout mesh from the command line"></a>
+      <b>Scripts and terminal</b><br>
       The same checks and round trips run from <a href="docs/python.md">Python</a> or the command line, without Blender. Each command prints JSON.
     </td>
   </tr>
@@ -138,32 +148,38 @@ Downloads and docs for all HOI4 Factory tools are on [hoi4factory.app](https://h
 
 <table>
   <tr>
-    <td width="50%" valign="top">
-      <h3><a href="https://github.com/hoopsmc/HOI4-Mod-Setup">HOI4 Agentic Setup</a></h3>
+    <td>
+      <b><a href="https://github.com/hoopsmc/HOI4-Mod-Setup">HOI4 Agentic Setup</a></b><br>
       The desktop app that prepares your mod for a coding agent and installs the tools.
     </td>
-    <td width="50%" valign="top">
-      <h3><a href="https://github.com/hoopsmc/Agentic-HOI4-Modding">Agentic HOI4 Modding</a></h3>
+  </tr>
+  <tr>
+    <td>
+      <b><a href="https://github.com/hoopsmc/Agentic-HOI4-Modding">Agentic HOI4 Modding</a></b><br>
       Skills, specialist agents and an offline wiki for building mods with a coding agent.
     </td>
   </tr>
   <tr>
-    <td width="50%" valign="top">
-      <h3><a href="https://github.com/hoopsmc/hoi4-agent-tools">HOI4 Agent Tools</a></h3>
+    <td>
+      <b><a href="https://github.com/hoopsmc/hoi4-agent-tools">HOI4 Agent Tools</a></b><br>
       Builds and previews focus trees, events, interfaces and maps, and checks script.
     </td>
-    <td width="50%" valign="top">
-      <h3><a href="https://github.com/hoopsmc/HOI4-Live-Tools">HOI4 Live Tools</a></h3>
+  </tr>
+  <tr>
+    <td>
+      <b><a href="https://github.com/hoopsmc/HOI4-Live-Tools">HOI4 Live Tools</a></b><br>
       Lets your agent test the mod in the running game.
     </td>
   </tr>
   <tr>
-    <td width="50%" valign="top">
-      <h3><a href="https://github.com/hoopsmc/hoi4-imagegen-mcp">HOI4 Imagegen</a></h3>
+    <td>
+      <b><a href="https://github.com/hoopsmc/hoi4-imagegen-mcp">HOI4 Imagegen</a></b><br>
       Focus icons, event pictures, portraits and flags at the sizes the game expects.
     </td>
-    <td width="50%" valign="top">
-      <h3><a href="https://github.com/hoopsmc/hoi4-script-extender">HOI4 Script Extender</a></h3>
+  </tr>
+  <tr>
+    <td>
+      <b><a href="https://github.com/hoopsmc/hoi4-script-extender">HOI4 Script Extender</a></b><br>
       New things for mod script: react to battles, close borders and change the ground.
     </td>
   </tr>
