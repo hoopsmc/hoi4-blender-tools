@@ -2,13 +2,13 @@
 
 Open Hearts of Iron IV models and animations in Blender, edit them and export a copy for your mod. Check a mesh and its animation together before starting the game.
 
-![Blue and gold scout aircraft with a three-blade propeller and white wing stripes](docs/scout.png)
+![Blue and gold Scout aircraft rendered in Blender after reimport](docs/scout.png)
 
-Blender rendered this [Scout example](#try-an-original-model) after reopening the exported `.mesh` file. A second export produced an identical file with 17,536 triangles and 15 material groups.
+Blender rendered the [Scout](#try-an-original-model) after reopening its exported mesh.
 
 ## Install
 
-Choose the add-on ZIP from **Releases**. In Blender 5.1 or 5.2, open **Edit → Preferences → Get Extensions**, open the menu at the top right and choose **Install from Disk**. Select the ZIP without unpacking it.
+Download the add-on ZIP from the [latest release](https://github.com/hoopsmc/hoi4-blender-tools/releases/latest). In Blender 5.1 or 5.2, open **Edit → Preferences → Get Extensions**, open the menu at the top right and choose **Install from Disk**. Select the ZIP without unpacking it.
 
 ## Edit a unit
 
@@ -18,11 +18,13 @@ Choose the add-on ZIP from **Releases**. In Blender 5.1 or 5.2, open **Edit → 
 4. Select the complete model, including its collision shapes and locator empties. Choose **Check for HOI4**. Fix any errors and review texture warnings.
 5. Export a copy from the panel or **File → Export**. Imported clips keep their frame rate. New clips use the action range and default to 30 fps.
 
+Version 0.1.0 lets you rename existing parts and locators, but cannot add new ones to an imported model.
+
 For a new model, select a mesh in Object Mode. Use **Set HOI4 Material** on each used material slot. Choose the shader and enter DDS filenames relative to the model folder. Apply scale before binding. For a skinned model, add an Armature modifier and vertex groups matching the bone names.
 
 ## Try an original model
 
-From a source checkout, run Blender with the following command. The [example](examples/build_scout.py) creates a new folder containing an aircraft mesh and its textures. Open `scout/scout.mesh` from the import menu.
+From a source checkout, run Blender with the following command. The [example](examples/build_scout.py) creates a new folder containing an aircraft mesh and its textures. Open `scout/scout.mesh` from the import menu. The aircraft has 17,536 triangles and 15 material groups. Exporting it again without edits produced an identical file in Blender 5.2.2.
 
 ```sh
 blender --background --factory-startup --offline-mode --python-exit-code 1 --python examples/build_scout.py -- scout
