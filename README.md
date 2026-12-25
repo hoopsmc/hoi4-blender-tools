@@ -1,32 +1,104 @@
-# HOI4 Blender Tools
+<p align="center">
+  <img src="https://raw.githubusercontent.com/hoopsmc/hoi4-blender-tools/main/docs/images/logo.png" width="96" height="96" alt="HOI4 Blender Tools">
+</p>
 
-Open Hearts of Iron IV models and animations in Blender, edit them and export a copy for your mod. Check a mesh and its animation together before starting the game.
+<h1 align="center">HOI4 Blender Tools</h1>
 
-![Blue and gold Scout aircraft rendered in Blender after reimport](docs/scout.png)
+<p align="center">
+  A Blender add-on to open, edit, check and export <em>Hearts of Iron IV</em> models and animations.
+</p>
 
-Blender rendered the [Scout](#try-an-original-model) after reopening its exported mesh.
+<p align="center">
+  <a href="https://hoi4factory.app"><img alt="Website" src="https://img.shields.io/badge/Website-hoi4factory.app-1f6feb"></a>
+  <a href="https://github.com/hoopsmc/hoi4-blender-tools/releases/latest"><img alt="Release" src="https://img.shields.io/github/v/release/hoopsmc/hoi4-blender-tools?label=Release&logo=github&color=2ea44f"></a>
+  <a href="LICENSE"><img alt="License" src="https://img.shields.io/github/license/hoopsmc/hoi4-blender-tools"></a>
+  <a href="https://discord.gg/rAXesGcT2t"><img alt="Discord" src="https://img.shields.io/badge/Discord-Join%20Community-7289da?logo=discord&logoColor=white"></a>
+  <a href="https://www.youtube.com/@ChaosRedux"><img alt="YouTube" src="https://img.shields.io/badge/YouTube-Chaos%20Redux-ff0000?logo=youtube&logoColor=white"></a>
+  <a href="https://ko-fi.com/hoopsmccann"><img alt="Ko-fi" src="https://img.shields.io/badge/Ko--fi-Support%20the%20Project-ff5e5b?logo=kofi&logoColor=white"></a>
+  <a href="https://github.com/hoopsmc/hoi4-blender-tools/issues"><img alt="Issues" src="https://img.shields.io/badge/Bugs%20%26%20Ideas-Issues-24292f?logo=github&logoColor=white"></a>
+</p>
 
-## Install
+<p align="center">
+  <a href="https://github.com/hoopsmc/hoi4-blender-tools/releases/latest">Download</a> ·
+  <a href="#what-it-does">What it does</a> ·
+  <a href="#install-in-three-steps">Install</a> ·
+  <a href="docs/python.md">Python</a> ·
+  <a href="docs/format.md">Format notes</a> ·
+  <a href="CHANGELOG.md">Changelog</a>
+</p>
 
-Download the add-on ZIP from the [latest release](https://github.com/hoopsmc/hoi4-blender-tools/releases/latest). In Blender 5.1 or 5.2, open **Edit → Preferences → Get Extensions**, open the menu at the top right and choose **Install from Disk**. Select the ZIP without unpacking it.
+<p align="center">
+  <img src="docs/images/turn.webp" width="720" alt="The Scout aircraft turning, rendered in Blender from its exported game file">
+</p>
+
+<p align="center"><sub>The Scout, an original model in this repository, written as a game mesh, opened again with the add-on and rendered in Blender.</sub></p>
+
+## What it does
+
+<table>
+  <tr>
+    <td width="50%" valign="top">
+      <a href="docs/images/import.webp"><img src="docs/images/import.webp" width="100%" alt="The Scout aircraft opened from a game mesh file"></a>
+      <h3>Import</h3>
+      Opens <code>.mesh</code> and <code>.anim</code> files with their materials, UVs, bones, weights, collision shapes and locators.
+    </td>
+    <td width="50%" valign="top">
+      <a href="docs/images/edit.webp"><img src="docs/images/edit.webp" width="100%" alt="The Scout aircraft with every edge of its 17,536 triangles drawn"></a>
+      <h3>Edit</h3>
+      Change the model with Blender's own tools. Rename parts and locators, set shaders and textures from the HOI4 panel, and edit animation tracks.
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <a href="docs/images/check.webp"><img src="docs/images/check.webp" width="100%" alt="Output of the check command for the Scout model"></a>
+      <h3>Check</h3>
+      Finds missing bones, invalid weights, loose vertices, unapplied scale and textures that cannot be found, before you start the game.
+    </td>
+    <td width="50%" valign="top">
+      <a href="docs/images/export.webp"><img src="docs/images/export.webp" width="100%" alt="The Scout aircraft seen from behind"></a>
+      <h3>Export</h3>
+      Writes a copy for your mod. The Scout exported again without edits produced an identical file in Blender 5.2.2.
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <a href="docs/images/distance.webp"><img src="docs/images/distance.webp" width="100%" alt="The Scout aircraft rendered small, as seen from far away"></a>
+      <h3>Preview at map distance</h3>
+      <b>Map Distance</b> shows the unit at about the size it has on the map. The preview uses Blender's lighting.
+    </td>
+    <td width="50%" valign="top">
+      <a href="docs/images/terminal.webp"><img src="docs/images/terminal.webp" width="100%" alt="A round trip of the Scout mesh from the command line"></a>
+      <h3>Scripts and terminal</h3>
+      The same checks and round trips run from <a href="docs/python.md">Python</a> or the command line, without Blender. Each command prints JSON.
+    </td>
+  </tr>
+</table>
+
+## Install in three steps
+
+1. Download `hoi4_blender_tools-*.zip` from the [latest release](https://github.com/hoopsmc/hoi4-blender-tools/releases/latest). Do not unpack it.
+2. In Blender 5.1 or 5.2, open **Edit → Preferences → Get Extensions**, open the menu at the top right, choose **Install from Disk** and pick the ZIP.
+3. In the 3D Viewport press **N**, open the **HOI4** tab and import with **File → Import → Hearts of Iron IV (.mesh)**.
+
+> [!NOTE]
+> Tested in Blender 5.1.2 and 5.2.2 LTS. The add-on works offline. Version 0.1.0 lets you rename existing parts and locators, but cannot add new ones to an imported model.
 
 ## Edit a unit
 
-1. Choose **File → Import → Hearts of Iron IV (.mesh)**. If the game assigns textures separately, select the matching `.gfx` file in the import options.
+1. Import the mesh. If the game assigns textures separately, select the matching `.gfx` file in the import options.
 2. Select the armature before importing an `.anim`. For a mounted unit, give the horse and rider their own actions. The importer keeps the scene frame rate and places keys at the times specified by each clip.
-3. In the 3D Viewport press **N** and open **HOI4**. **Map Distance** shows the unit at an approximate on-map size. The preview uses Blender lighting.
+3. In the 3D Viewport press **N** and open **HOI4**. Choose **Map Distance** to see the unit at its on-map size.
 4. Select the complete model, including its collision shapes and locator empties. Choose **Check for HOI4**. Fix any errors and review texture warnings.
 5. Export a copy from the panel or **File → Export**. Imported clips keep their frame rate. New clips use the action range and default to 30 fps.
 
-Version 0.1.0 lets you rename existing parts and locators, but cannot add new ones to an imported model.
-
-To keep the original beside a duplicate, select only the complete copy for export. **Check for HOI4** shows which Blender suffixes it will ignore. Names already ending in digits such as `vent.014` keep their original spelling. If a new numeric ending is ambiguous, give the object a distinct name such as `left_vent`.
+> [!TIP]
+> To keep the original beside a duplicate, select only the complete copy for export. **Check for HOI4** shows which Blender suffixes it will ignore. Names already ending in digits such as `vent.014` keep their original spelling. If a new numeric ending is ambiguous, give the object a distinct name such as `left_vent`.
 
 For a new model, select a mesh in Object Mode. Use **Set HOI4 Material** on each used material slot. Choose the shader and enter DDS filenames relative to the model folder. Apply scale before binding. For a skinned model, add an Armature modifier and vertex groups matching the bone names.
 
-## Try an original model
+## Try the Scout
 
-From a source checkout, run Blender with the following command. The [example](examples/build_scout.py) creates a new folder containing an aircraft mesh and its textures. Open `scout/scout.mesh` from the import menu. The aircraft has 17,536 triangles and 15 material groups. Exporting it again without edits produced an identical file in Blender 5.2.2.
+From a source checkout, run Blender with the command below. The [example](examples/build_scout.py) creates a new folder with an aircraft mesh and its textures: 17,536 triangles in 15 material groups. Open `scout/scout.mesh` from the import menu.
 
 ```sh
 blender --background --factory-startup --offline-mode --python-exit-code 1 --python examples/build_scout.py -- scout
@@ -34,7 +106,7 @@ blender --background --factory-startup --offline-mode --python-exit-code 1 --pyt
 
 ## Check files from a terminal
 
-In a source checkout with Python 3.11 or newer, run the following commands. These checks work without Blender.
+In a source checkout with Python 3.11 or newer:
 
 ```sh
 python -m hoi4_blender_tools.cli check unit.mesh --gfx unit.gfx
@@ -44,7 +116,11 @@ python -m hoi4_blender_tools.cli roundtrip unit.mesh --out unit_copy.mesh
 
 Each command prints JSON and returns exit code 1 on a blocking error. Omit `--fps` to accept the rate in the file. The command-line writer requires a separate destination.
 
-Read the [Python examples](docs/python.md), [format notes](docs/format.md) and [local compatibility results](tests/README.md).
+## Documentation
+
+- [Python examples](docs/python.md) and [format notes](docs/format.md)
+- [Local compatibility results](tests/README.md)
+- [Changelog](CHANGELOG.md), [contributing](CONTRIBUTING.md) and [security](SECURITY.md)
 
 ## Development
 
@@ -54,6 +130,45 @@ python -B -m unittest discover -s tests
 python -B scripts/package.py
 ```
 
-The package and its SHA-256 checksum are written to `dist/`. The add-on works offline and is distributed under [GPL-3.0-or-later](LICENSE).
+The package and its SHA-256 checksum are written to `dist/`.
 
-This independent tool is unaffiliated with Paradox Interactive. Hearts of Iron IV belongs to its respective rightsholders.
+## Part of the Agentic HOI4 Modding workflow
+
+Downloads and docs for all HOI4 Factory tools are on [hoi4factory.app](https://hoi4factory.app) ([docs.hoi4factory.app](https://docs.hoi4factory.app)).
+
+<table>
+  <tr>
+    <td width="50%" valign="top">
+      <h3><a href="https://github.com/hoopsmc/HOI4-Mod-Setup">HOI4 Agentic Setup</a></h3>
+      The desktop app that prepares your mod for a coding agent and installs the tools.
+    </td>
+    <td width="50%" valign="top">
+      <h3><a href="https://github.com/hoopsmc/Agentic-HOI4-Modding">Agentic HOI4 Modding</a></h3>
+      Skills, specialist agents and an offline wiki for building mods with a coding agent.
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <h3><a href="https://github.com/hoopsmc/hoi4-agent-tools">HOI4 Agent Tools</a></h3>
+      Builds and previews focus trees, events, interfaces and maps, and checks script.
+    </td>
+    <td width="50%" valign="top">
+      <h3><a href="https://github.com/hoopsmc/HOI4-Live-Tools">HOI4 Live Tools</a></h3>
+      Lets your agent test the mod in the running game.
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <h3><a href="https://github.com/hoopsmc/hoi4-imagegen-mcp">HOI4 Imagegen</a></h3>
+      Focus icons, event pictures, portraits and flags at the sizes the game expects.
+    </td>
+    <td width="50%" valign="top">
+      <h3><a href="https://github.com/hoopsmc/hoi4-script-extender">HOI4 Script Extender</a></h3>
+      New things for mod script: react to battles, close borders and change the ground.
+    </td>
+  </tr>
+</table>
+
+## License
+
+[GPL-3.0-or-later](LICENSE). Hearts of Iron IV is a trademark of Paradox Interactive AB. This is an independent project, not affiliated with or endorsed by Paradox Interactive.
