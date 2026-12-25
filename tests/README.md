@@ -1,0 +1,15 @@
+# Local compatibility trial
+
+The [recorded result](local_corpus_result.json) covers the local game installation, including DLC archive members, and five separate directories of privately authored units. The installation supplied 1,083 readable meshes and 1,208 animations. All 2,291 matched the original bytes after parsing, validation, serialization and readback. The seven text files also matched by ordered field name, type and value after canonical reformatting.
+
+One additional input, `CHI_sword_sabre_X.mesh`, declared 538,976,258 elements at byte 15 in a file of 25,163 bytes. The reader refused it. The test only expects that error for the exact recorded digest. A different file with the same name receives the usual checks.
+
+The worker trial also exercises ordered list-valued trees and texture overrides on 10 meshes and 31 animations. Counts depend on the installed content. These are codec and preflight measurements. They do not measure Blender display or game playback.
+
+From the repository root, supply one game folder and one or more local fixture folders. Keep all assets outside the checkout.
+
+```sh
+python -B -m tests.test_local_corpus GAME_FOLDER FIXTURES_A FIXTURES_B
+```
+
+Add `--compare tests/local_corpus_result.json` only with the same input set. For game files alone use `python -B scripts/local_corpus.py GAME_FOLDER`. To repeat the Blender test on an empty scene, run `blender --background --factory-startup --offline-mode --python-exit-code 1 --python scripts/blender_smoke.py`. The smoke test creates its own model, material, armature, locator and action.

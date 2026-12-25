@@ -1,7 +1,7 @@
 """Column-vector rest and animation transforms for HOI4 and Blender."""
 from collections import Counter
 import numpy as np
-from .mesh import hierarchy
+from .mesh import hierarchy, singular_binds, weighted_bones
 from .wire import FormatError
 
 BASIS = np.eye(4)[[0,2,1,3]]
@@ -42,8 +42,11 @@ class Rig:
         self.ibind = np.repeat(np.eye(4)[None],len(nodes),axis=0)
         for i,k in enumerate(self.indices):
             self.ibind[i,:3,:] = np.asarray(nodes[k].get("tx")).reshape(4,3).T
-        self.bind = inverse(self.ibind,shape.name)
-        self.rest = self.to_local(self.bind)
+        missing=singular_binds(nodes)
+        linked=missing & weighted_bones(shape) if missing else set()
+        if linked:
+            raise FormatError(f"{shape.name}: no bind for weighted joints {sorted(linked)}")
+        self.unbound={self.rows[ix] for ix in missing}
         order = []
         seen = set()
         for row in range(len(nodes)):
@@ -54,6 +57,16 @@ class Rig:
                 row = self.parents[row]
             order.extend(reversed(chain))
         self.order = tuple(order)
+        # A zero inverse bind is a sentinel on some shipped helpers and
+        # collision skeletons. Keep it in ibind. Only the editor needs a
+        # usable rest frame, inherited from the closest available parent.
+        self.reference_inverse=self.ibind.copy()
+        for i in self.order:
+            if i in self.unbound:
+                parent=self.parents[i]
+                self.reference_inverse[i]=self.reference_inverse[parent] if parent>=0 else np.eye(4)
+        self.bind = inverse(self.reference_inverse,shape.name)
+        self.rest = self.to_local(self.bind)
 
     def to_local(self,world):
         result = world.copy()
@@ -83,7 +96,7 @@ class Rig:
         return out
 
     def to_blender(self,world,blender_bind):
-        return BASIS @ world @ self.ibind @ BASIS @ blender_bind
+        return BASIS @ world @ self.reference_inverse @ BASIS @ blender_bind
 
     def from_blender(self,posed,blender_bind):
         return BASIS @ posed @ inverse(blender_bind,"Blender rest") @ BASIS @ self.bind

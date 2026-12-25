@@ -21,6 +21,7 @@ jobs:
         with:
           python-version: '3.13'
       - run: python -B -m tests.test_core
+      - run: python -B -m unittest tests.test_records tests.test_animation
       - run: python -B scripts/package.py
   draft:
     needs: check

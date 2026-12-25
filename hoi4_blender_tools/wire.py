@@ -53,6 +53,7 @@ class Block:
     name: str
     entries: list = field(default_factory=list)
     lexical: tuple | None = field(default=None, repr=False, compare=False)
+    original_unweighted: frozenset = field(default_factory=frozenset, repr=False, compare=False)
 
     def blocks(self, name=None):
         return [v for v in self.entries if isinstance(v, Block) and (name is None or v.name == name)]
@@ -89,6 +90,14 @@ class Block:
         child = Block(name)
         self.entries.append(child)
         return child
+
+    def replace(self, original, replacement):
+        """Sibling records can be byte-identical while representing different material slots."""
+        for i, current in enumerate(self.entries):
+            if current is original:
+                self.entries[i] = replacement
+                return
+        raise FormatError(f"{self.name}: record does not belong to this object")
 
     def walk(self):
         yield self
@@ -288,6 +297,17 @@ def loads(data):
             stack[-2].entries.append(record)
     if not doc.root.entries:
         raise FormatError("Document has no records")
+    # A model may carry deliberately unweighted selection helpers. Remember
+    # just their original slots so unrelated edits cannot invalidate them.
+    for block in doc.root.walk():
+        if block.name!="skin":
+            continue
+        fields={f.name:f for f in block.fields()}
+        ix,w=fields.get("ix"),fields.get("w")
+        if ix and w and ix.kind=="i" and w.kind=="f" and len(ix.data)==len(w.data):
+            block.original_unweighted=frozenset(
+                (a//4,tuple(ix.data[a:a+4])) for a in range(0,len(w.data),4)
+                if not any(w.data[a:a+4]))
     doc.source_digest = hashlib.sha256(data).digest()
     return doc
 

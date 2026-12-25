@@ -1,7 +1,32 @@
 """Frame-major HOI4 local transforms. Bone ordinals survive duplicate display names."""
+from copy import deepcopy
 from dataclasses import dataclass
 from math import floor, isfinite, sqrt
 from .wire import Document, Field, FormatError, numbers
+
+
+def check_expansion(frames, joints):
+    """Bound editable Blender data, not the size of an opaque wire round trip."""
+    # Each pose expands to ten Blender keys plus evaluated Python transforms.
+    # A static channel need not occupy any bytes in the sample arrays.
+    if frames < 1 or joints < 1 or joints > 4096 or frames * joints > 500_000:
+        raise FormatError(
+            f"Cannot expand {frames} frames × {joints} joints "
+            "(expected positive counts, at most 4096 joints and 500000 joint poses)"
+        )
+
+
+def _checked_frames(frames, joints):
+    if hasattr(frames, "__len__"):
+        check_expansion(len(frames), joints)
+    count = 0
+    for count, frame in enumerate(frames, 1):
+        check_expansion(count, joints)
+        if len(frame) != joints:
+            raise FormatError(f"Frame {count - 1} has wrong bone count")
+        yield frame
+    if not count:
+        raise FormatError("No motion samples")
 
 
 def require(node, name, kind, size=None):
@@ -128,9 +153,7 @@ def bake(names, fps, frames):
     if not names or len(set(names)) != len(names) or not isfinite(fps) or fps <= 0:
         raise FormatError("Need distinct bone names and a positive rate for a new clip")
     samples = []
-    for frame in frames:
-        if len(frame) != len(names):
-            raise FormatError(f"Frame {len(samples)} has wrong bone count")
+    for frame in _checked_frames(frames, len(names)):
         row = []
         for j, (t, q, scale) in enumerate(frame):
             scale = tuple(scale)
@@ -141,8 +164,6 @@ def bake(names, fps, frames):
             q = continuous(q, samples[-1][j][1] if samples else None)
             row.append(tuple(tuple(numbers("f", v)) for v in (t, q, scale)))
         samples.append(row)
-    if not samples:
-        raise FormatError("No motion samples")
     doc = Document()
     doc.root.put("pdxasset", "i", [1, 0])
     info = doc.root.add("info")
@@ -164,5 +185,110 @@ def bake(names, fps, frames):
     for slot, k in enumerate("tqs"):
         if active[slot]:
             block.put(k, "f", (v for f in samples for j in active[slot] for v in f[j][slot]))
+    Clip(doc)
+    return doc
+
+
+def _local_value(raw, slot, width, name):
+    values = tuple(raw)
+    if not all(map(isfinite, values)):
+        raise FormatError(f"{name}: nonfinite local transform")
+    if slot == 1:
+        values = continuous(values)
+    elif slot == 2:
+        if width == 3 and len(values) == 1:
+            values *= 3
+        if width == 1 and len(values) == 3:
+            if max(values) - min(values) > 1e-6:
+                raise FormatError(f"{name}: nonuniform scale cannot fit the source scalar track")
+            values = values[:1]
+    if len(values) != width:
+        raise FormatError(f"{name}: wrong local transform width")
+    packed = numbers("f", values)
+    if not all(map(isfinite, packed)):
+        raise FormatError(f"{name}: transform outside float32 range")
+    return tuple(packed)
+
+
+def _equivalent(value, original, slot, explicit):
+    if slot == 1:
+        # Compare orientations, including when Blender changed hemisphere.
+        original = tuple(numbers("f", continuous(original, value)))
+    if explicit:
+        return value == original
+    # Parent-relative recovery crosses multiple float32 matrix products and
+    # inversions. Allow about 16 float32 epsilons at unit scale for that noise.
+    return all(abs(a - b) <= 2e-6 * max(1.0, abs(a), abs(b)) for a, b in zip(value, original))
+
+
+def rebake(source, names, fps, frames, *, changed=None):
+    """Overlay evaluated target-order local poses onto a copy of an imported clip.
+
+    Explicit (target index, channel) edits bypass numerical noise filtering.
+    Other channels can still move through constraints or a changed parent.
+    """
+    original = Clip(source)
+    names = tuple(names)
+    if not isfinite(fps) or fps <= 0:
+        raise FormatError("Expected a positive clip rate")
+    if names == original.names:
+        targets = range(len(names))
+    else:
+        if len(set(names)) != len(names) or len(set(original.names)) != len(original.names):
+            raise FormatError("Repeated track names require the exact imported order")
+        if set(names) != set(original.names):
+            raise FormatError("Target bones do not match imported tracks")
+        by_name = {name: j for j, name in enumerate(names)}
+        targets = [by_name[name] for name in original.names]
+    changed = set(changed or ())
+    if any(not 0 <= i < len(names) or key not in ("t", "q", "s") for i, key in changed):
+        raise FormatError("Invalid changed bone or channel")
+    rows = list(_checked_frames(frames, len(names)))
+    count = len(rows)
+    doc = deepcopy(source)
+    info = doc.root.one("info")
+    info.put("fps", "f", [fps])
+    info.put("sa", "i", [count])
+    bones = info.blocks()
+    samples = doc.root.one("samples")
+    for slot, key in enumerate("tqs"):
+        columns = []
+        for i, track in enumerate(original.tracks):
+            j = targets[i]
+            explicit = (j, key) in changed
+            base = track.base[slot]
+            sampled = key in track.flags
+            values = []
+            edited = False
+            for f, row in enumerate(rows):
+                value = _local_value(row[j][slot], slot, len(base), track.name)
+                if not sampled or count == original.count:
+                    old = original.channel(i, f, slot) if sampled else base
+                    if _equivalent(value, old, slot, explicit):
+                        value = old
+                    else:
+                        edited = True
+                else:
+                    edited = True
+                values.append(value)
+            if not edited and not sampled:
+                continue
+            if edited and slot == 1:
+                previous = original.channel(i, 0, slot)
+                for f, q in enumerate(values):
+                    if sum(a*b for a, b in zip(previous, q)) < 0:
+                        values[f] = tuple(-x for x in q)
+                    previous = values[f]
+            # A keyed initial transform can be independent of sample zero.
+            if edited and (not sampled or base == original.channel(i, 0, slot)):
+                bones[i].put(key, "f", values[0])
+            if not sampled:
+                if all(v == values[0] for v in values):
+                    continue
+                flags = bones[i].get("sa")[0]
+                bones[i].put("sa", "s", [flags + key])
+            columns.append(values)
+        if columns:
+            samples.put(key, "f", (x for row in zip(*columns) for value in row for x in value))
     Clip(doc)
     return doc

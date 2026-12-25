@@ -13,6 +13,7 @@ class PdxNode:
     children: list = field(default_factory=list)
     _origin: object = field(default=None,repr=False,compare=False)
     _text: bool = field(default=False,repr=False,compare=False)
+    _digest: bytes | None = field(default=None,repr=False,compare=False)
 
     def child(self,name):
         return next((v for v in self.children if v.name==name),None)
@@ -30,7 +31,7 @@ def parse(data):
         if len(fields)!=len(block.fields()):
             raise wire.FormatError(f"{block.name}: repeated properties require the ordered wire API")
         return PdxNode(block.name if depth else "File",depth,fields,
-                       [visit(v,depth+1) for v in block.blocks()],block,doc.text)
+                       [visit(v,depth+1) for v in block.blocks()],block,doc.text,doc.source_digest)
     return visit(doc.root,0)
 
 
@@ -45,6 +46,7 @@ def document(root,kinds=None):
         target = wire.Block(node.name if depth else "/")
         if original is not None:
             target.lexical = original.lexical
+            target.original_unweighted = original.original_unweighted
         for key,vals in node.properties.items():
             src = original.one(key,wire.Field,False) if original else None
             kind = kinds.get(key) or (src.kind if src else None)
@@ -64,7 +66,7 @@ def document(root,kinds=None):
             target.put(key,kind,vals)
         target.entries.extend(convert(child,depth+1) for child in node.children)
         return target
-    return wire.Document(convert(root,0),getattr(root,"_text",False))
+    return wire.Document(convert(root,0),getattr(root,"_text",False),getattr(root,"_digest",None))
 
 
 def dump(root,kinds=None):

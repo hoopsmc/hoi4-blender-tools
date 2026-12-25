@@ -1,0 +1,38 @@
+{
+  "installed_game": {
+    "failures": [],
+    "invalid_inputs_rejected": [
+      {
+        "error": "Invalid count 538976258 at byte 15",
+        "file": "CHI_sword_sabre_X.mesh",
+        "sha256": "1acd2ebce2adba78e3c5a3d2e6958df04ba3c443370b0f3f5b2eb3652ccab8bb"
+      }
+    ],
+    "results": {
+      "anim": 1208,
+      "binary": 2284,
+      "bytes": 242086761,
+      "mesh": 1083,
+      "streams": 1908,
+      "text": 7
+    },
+    "warnings": {
+      "AMBIGUOUS_PARENT": 20,
+      "REPEATED_NAMES": 67,
+      "TEXTURE": 129,
+      "UNUSED_BIND": 134,
+      "UNWEIGHTED": 7
+    }
+  },
+  "worker": {
+    "failures": [],
+    "results": {
+      "anim": 31,
+      "binary": 41,
+      "bytes": 9225211,
+      "mesh": 10,
+      "streams": 12
+    },
+    "warnings": {}
+  }
+}
