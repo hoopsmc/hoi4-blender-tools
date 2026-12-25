@@ -124,12 +124,20 @@ def exercise(directory):
     sign.value=-initial
     export_meshfile(second)
     assert wire.read(second).root.one("object").one("sample").one("mesh").get("ta")[3]==-initial
-    sign.value=initial
+    obj.data.attributes["hoi4_sign"].data[0].value=initial
+    assert obj.data.attributes["hoi4_sign"].data[0].value==initial
     obj.active_material["hoi4_diff"]="repaint.dds"
     export_meshfile(second)
     expected=wire.read(mesh)
     expected.root.one("object").one("sample").one("mesh").one("material").put("diff","s",["repaint.dds"])
-    assert second.read_bytes()==expected.dumps()
+    if second.read_bytes()!=expected.dumps():
+        actual=wire.read(second)
+        def fields(doc):
+            return [(depth,x.name,tuple(x.data) if isinstance(x,wire.Field) else None)
+                    for depth,x in doc.records()]
+        from itertools import zip_longest
+        different=[(x,y) for x,y in zip_longest(fields(expected),fields(actual)) if x!=y]
+        raise AssertionError(("Repaint changed unrelated fields",different[:3]))
     obj.data.vertices[0].co.x+=0.1
     obj.data.update()
     export_meshfile(second)
