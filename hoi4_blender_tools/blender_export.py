@@ -1,17 +1,19 @@
 """Convert evaluated animations and rest-pose meshes without changing action timing."""
 from pathlib import Path
 from copy import deepcopy
-from math import floor, isfinite
+import hashlib
+import json
+from math import floor
 import bpy
 import numpy as np
-from mathutils import Matrix, Vector, Quaternion
+from mathutils import Matrix
 from . import wire, api
-from .motion import Clip, bake, schedule
+from .motion import Clip, bake, schedule, rebake, check_expansion, match_tracks
 from .rig import matrix
 from .blender_io import (
     C, Failure, PDX_SHADER, PDX_MESHINDEX, _at_rest, _bind, _bone_id, _capture,
-    _keep, _location, _original, _rig, _rig_order, _signature, _skeleton, _tag,
-    create_shader, import_meshfile,
+    _keep, _location, _original, _rig, _rig_order, _signature, _skeleton,
+    _geometry_signature, create_shader, import_meshfile,
 )
 
 
@@ -23,16 +25,65 @@ def set_mesh_index(obj,index):
     obj[PDX_MESHINDEX]=int(index)
 
 
+def check_scene(*,target=None,selected=True,expected_fps=None,roots=()):
+    """Run the same no-write inspection in the sidebar and in a headless job."""
+    objects=list(bpy.context.selected_objects if selected else bpy.context.scene.objects)
+    reports={}
+    issues=[]
+    def inspect(name,operation):
+        try:
+            result=operation()
+            issues.extend(result["issues"])
+            reports[name]={k:v for k,v in result.items() if k not in {"ok","issues"}}
+        except (ValueError,RuntimeError,OSError) as exc:
+            issues.append(dict(severity="error",code="SCENE_"+name.upper(),where=name,
+                               message=str(exc) or type(exc).__name__))
+    if any(obj.type=="MESH" for obj in objects):
+        folders={Path(bpy.path.abspath("//")),*map(Path,roots)}
+        overrides={}
+        for obj in objects:
+            if obj.get("hoi4_directory"):
+                folders.add(Path(obj["hoi4_directory"]))
+            if obj.get("hoi4_overrides"):
+                overrides[obj["hoi4_shape"],obj[PDX_MESHINDEX]]=dict(obj["hoi4_overrides"])
+        inspect("mesh",lambda:api.check(mesh_document(selected),roots=folders,overrides=overrides))
+    active=target or bpy.context.active_object
+    rig=active if active and active.type=="ARMATURE" else None
+    if active and active.type=="MESH":
+        rig=active.find_armature()
+    if rig and rig.animation_data and rig.animation_data.action:
+        inspect("animation",lambda:api.check(animation_document(target=rig),expected_fps=expected_fps))
+    if not reports and not issues:
+        issues.append(dict(severity="error",code="SELECTION",where="scene",
+                           message="Select a mesh or an armature with an active action"))
+    return dict(ok=not any(i["severity"]=="error" for i in issues),issues=issues,**reports)
+
+
 def _members(selected):
     objects=list(bpy.context.selected_objects if selected else bpy.context.scene.objects)
     meshes=[o for o in objects if o.type=="MESH"]
     locators=[o for o in objects if o.type=="EMPTY"]
     if not meshes:
         raise Failure("Select at least one mesh")
-    rigs={o.find_armature() or o.get("hoi4_rig") for o in meshes}
+    rigs={_mesh_rig(o) for o in meshes}
     rigs.update(o.parent for o in locators if o.parent_type=="BONE")
     rigs.discard(None)
     return meshes,locators,rigs
+
+
+def _mesh_rig(obj):
+    modifiers=[m for m in obj.modifiers if m.type=="ARMATURE"]
+    original=obj.get("hoi4_rig")
+    if len(modifiers)>1:
+        raise Failure(f"{obj.name}: multiple armature modifiers")
+    if not modifiers:
+        return original
+    active=modifiers[0]
+    if not active.object or not active.show_viewport or not active.show_render:
+        raise Failure(f"{obj.name}: missing or disabled armature target")
+    if original and active.object!=original:
+        raise Failure(f"{obj.name}: armature differs from imported bind")
+    return active.object
 
 
 def mesh_document(selected=True):
@@ -59,7 +110,7 @@ def mesh_document(selected=True):
         loc=doc.root.add("locator")
     with _at_rest(rigs):
         for obj in sorted(meshes,key=lambda o:o.get(PDX_MESHINDEX,0)):
-            rig=obj.find_armature() or obj.get("hoi4_rig")
+            rig=_mesh_rig(obj)
             if obj.mode!="OBJECT":
                 raise Failure(f"{obj.name}: switch to Object Mode")
             scale=obj.matrix_world.to_scale()
@@ -72,12 +123,16 @@ def mesh_document(selected=True):
                 raise Failure(f"{obj.name}: loose vertex {loose}")
             active=sorted({p.material_index for p in mesh.polygons})
             if not active or max(active)>=len(obj.material_slots):
-                raise Failure(f"{obj.name}: missing material assignment")
+                raise Failure(f"{obj.name}: use Set HOI4 Material in the HOI4 panel for each face group")
             if original:
                 if len(active)!=1:
                     raise Failure(f"{obj.name}: changing imported material count needs a new model")
+                if list(obj.get("hoi4_original_slot",()))!=[obj["hoi4_shape_id"],obj[PDX_MESHINDEX]]:
+                    raise Failure(f"{obj.name}: imported stream reassigned")
                 shape=models.blocks()[obj["hoi4_shape_id"]]
                 source=shape.blocks("mesh")[obj[PDX_MESHINDEX]]
+                if source.blocks("skin") and not any(m.type=="ARMATURE" for m in obj.modifiers):
+                    raise Failure(f"{obj.name}: missing skin modifier")
                 old_rig=shape.one("skeleton",required=False)
                 if old_rig:
                     if not rig:
@@ -93,9 +148,12 @@ def mesh_document(selected=True):
                         raise Failure(f"{obj.name}: changed rig size or object transform")
                 candidate=_capture(obj,active[0],rig,source)
                 if _signature(candidate)!=obj.get("hoi4_baseline"):
-                    shape.entries[shape.entries.index(source)]=candidate
+                    if _geometry_signature(candidate)==obj.get("hoi4_geometry"):
+                        source.replace(source.one("material"),candidate.one("material"))
+                    else:
+                        shape.replace(source,candidate)
             else:
-                shape=models.add(obj.get("hoi4_shape",obj.name))
+                shape=models.add(obj.get("hoi4_shape",obj.data.name))
                 for slot in active:
                     shape.entries.append(_capture(obj,slot,rig))
                 if rig:
@@ -103,11 +161,13 @@ def mesh_document(selected=True):
         for o in locators:
             candidate=_location(o)
             if original:
+                if o.get("hoi4_original_locator")!=o["hoi4_locator_id"]:
+                    raise Failure(f"{o.name}: imported locator reassigned")
                 prev=loc.blocks()[o["hoi4_locator_id"]]
                 if _signature(candidate)!=o.get("hoi4_baseline"):
                     if set(f.name for f in prev.fields())-{"pa","q","tx","p"} or prev.blocks():
                         raise Failure(f"{o.name}: unknown locator data would be discarded")
-                    loc.entries[loc.entries.index(prev)]=candidate
+                    loc.replace(prev,candidate)
             else:
                 loc.entries.append(candidate)
     return doc
@@ -139,38 +199,45 @@ def export_meshfile(filepath,*,exp_mesh=True,exp_skel=True,exp_locs=True,exp_sel
     return _write(filepath,doc,plain_txt=plain_txt)
 
 
-def _curve_signature(action):
-    import hashlib
-    digest=hashlib.sha256()
-    def append(v):
-        digest.update(repr(v).encode("utf-8"))
+def _curve_signatures(action):
+    """Track edited channels independently to distinguish tiny edits from matrix noise."""
+    digests={}
     for layer in action.layers:
-        append((layer.name,layer.blend_type if hasattr(layer,"blend_type") else ""))
         for strip in layer.strips:
             for bag in strip.channelbags:
                 for curve in bag.fcurves:
-                    append((curve.data_path,curve.array_index,curve.mute,curve.extrapolation))
-                    if curve.modifiers:
+                    if curve.modifiers or curve.sampled_points:
                         return None
+                    digest=digests.setdefault(curve.data_path,hashlib.sha256())
+                    digest.update(repr((layer.name,bag.slot_handle,curve.array_index,curve.mute,
+                                        bool(curve.group and curve.group.mute),curve.extrapolation)).encode())
                     for p in curve.keyframe_points:
-                        append((tuple(p.co),p.interpolation,tuple(p.handle_left),tuple(p.handle_right)))
-    return digest.hexdigest()
+                        digest.update(repr((tuple(p.co),p.interpolation,tuple(p.handle_left),
+                                            tuple(p.handle_right),p.easing)).encode())
+    return {path:h.hexdigest() for path,h in digests.items()}
+
+
+_CHANNELS=(("location",0,3,"t"),("rotation_quaternion",3,4,"q"),("scale",7,3,"s"))
+
+
+def _rig_signature(rig,bones):
+    values=[(b.name,b.parent.name if b.parent else "",b.inherit_scale,b.use_inherit_rotation,
+             b.use_local_location,rig.pose.bones[b.name].rotation_mode,
+             tuple(x for row in b.matrix_local for x in row)) for b in bones]
+    return hashlib.sha256(repr(values).encode()).hexdigest()
 
 
 def _q(tqs):
     return Matrix(matrix(*tqs).tolist())
 
 
+def _parents(bones):
+    indices={b.name:i for i,b in enumerate(bones)}
+    return tuple(indices[b.parent.name] if b.parent else -1 for b in bones)
+
+
 def _mapping(bones,clip):
-    names=tuple(_bone_id(b) for b in bones)
-    if names==clip.names:
-        return list(range(len(names)))
-    if len(set(names))!=len(names) or len(set(clip.names))!=len(clip.names):
-        raise Failure("Repeated track names require the exact matching skeleton")
-    if set(names)!=set(clip.names):
-        raise Failure(f"Mismatched tracks: {sorted(set(names)^set(clip.names))}")
-    index={name:i for i,name in enumerate(clip.names)}
-    return [index[n] for n in names]
+    return match_tracks([_bone_id(b) for b in bones],clip.names,_parents(bones))
 
 
 def _channels(m,where):
@@ -193,7 +260,11 @@ def import_animfile(filepath,*,frame_start=1,target=None):
     report=api.check(doc)
     if not report["ok"]:
         raise Failure(str(report["issues"]))
-    ids=_mapping(bones,clip)
+    mapping=_mapping(bones,clip)
+    ids=mapping.order
+    if mapping.alias:
+        report["issues"].append(mapping.warning())
+    check_expansion(clip.count,len(bones))
     bind=_rest_matrices(rig,bones)
     parent={b.name:b.parent.name if b.parent else None for b in bones}
     names={b.name:i for i,b in enumerate(bones)}
@@ -234,7 +305,7 @@ def import_animfile(filepath,*,frame_start=1,target=None):
         for i,b in enumerate(bones):
             pb=rig.pose.bones[b.name]
             pb.rotation_mode="QUATERNION"
-            for prop,offset,width in (("location",0,3),("rotation_quaternion",3,4),("scale",7,3)):
+            for prop,offset,width,_ in _CHANNELS:
                 for component in range(width):
                     curve=action.fcurve_ensure_for_datablock(rig,pb.path_from_id(prop),index=component,group_name=b.name)
                     curve.keyframe_points.add(clip.count)
@@ -248,8 +319,12 @@ def import_animfile(filepath,*,frame_start=1,target=None):
         action["hoi4_rate"]=clip.fps
         action["hoi4_scene_rate"]=source_rate
         action["hoi4_rig"]=rig.name
-        action["hoi4_baseline"]=_curve_signature(action)
+        action["hoi4_curves"]=json.dumps(_curve_signatures(action))
+        action["hoi4_range"]=list(action.frame_range)
+        action["hoi4_hierarchy"]=_rig_signature(rig,bones)
+        action["hoi4_slot"]=ad.action_slot_handle
         action["hoi4_target_matrix"]=[x for row in rig.matrix_world for x in row]
+        action.use_fake_user=True
         bpy.context.view_layer.update()
     except Exception:
         ad.action=previous
@@ -272,25 +347,46 @@ def animation_document(*,target=None,frame_start=None,frame_end=None,fps=None):
     authored_rate=action.get("hoi4_scene_rate",scene_rate)
     target_rate=action.get("hoi4_rate",30.0) if fps is None else fps
     first,last=map(float,action.frame_range)
+    if action.use_frame_range:
+        first,last=action.frame_start,action.frame_end
     start=first if frame_start is None else frame_start
     end=last if frame_end is None else frame_end
     src=_original(action)
     bind=_rest_matrices(rig,bones)
+    changed=set()
     if src:
         clip=Clip(src)
         _mapping(bones,clip)
-        if (start==first and end==last and target_rate==clip.fps and action.get("hoi4_rig")==rig.name
+        if action.get("hoi4_hierarchy")!=_rig_signature(rig,bones):
+            raise Failure(f"{rig.name}: changed rest hierarchy or rotation mode for imported action")
+        if ad.action_slot_handle!=action["hoi4_slot"]:
+            raise Failure(f"{rig.name}: wrong action slot")
+        previous=json.loads(action["hoi4_curves"])
+        current=_curve_signatures(action)
+        if current is not None and previous is not None:
+            for i,b in enumerate(bones):
+                for prop,_,_,key in _CHANNELS:
+                    path=rig.pose.bones[b.name].path_from_id(prop)
+                    if current.get(path)!=previous.get(path):
+                        changed.add((i,key))
+        if ([start,end]==list(action["hoi4_range"]) and target_rate==clip.fps and action.get("hoi4_rig")==rig.name
                 and not ad.drivers and not ad.nla_tracks and not rig.constraints
+                and ad.action_influence==1 and ad.action_blend_type=="REPLACE"
                 and not any(p.constraints for p in rig.pose.bones)
                 and list(action["hoi4_target_matrix"])==[x for row in rig.matrix_world for x in row]
-                and _curve_signature(action)==action["hoi4_baseline"]):
+                and current is not None and current==previous):
             return src
-        if any(f.name not in ("t","q","s","sa") for b in src.root.one("info").blocks() for f in b.fields()):
-            raise Failure("Edited clip has additional channel data that cannot be baked")
     times=schedule(start,end,authored_rate,target_rate)
+    check_expansion(len(times),len(bones))
     old=(scene.frame_current,scene.frame_subframe)
     frames=[]
-    rig_base_inverse=rig.matrix_world.inverted()
+    if rig.data.pose_position!="POSE":
+        raise Failure(f"{rig.name}: switch from Rest Position to Pose Position before baking")
+    if src:
+        base=Matrix(np.asarray(action["hoi4_target_matrix"]).reshape(4,4).tolist())
+    else:
+        base=rig.matrix_world.copy()
+    rig_base_inverse=base.inverted()
     try:
         for when in times:
             scene.frame_set(floor(when),subframe=when-floor(when))
@@ -309,7 +405,9 @@ def animation_document(*,target=None,frame_start=None,frame_end=None,fps=None):
             frames.append(row)
     finally:
         scene.frame_set(old[0],subframe=old[1])
-    doc=bake([_bone_id(b) for b in bones],target_rate,frames)
+    names=[_bone_id(b) for b in bones]
+    doc=(rebake(src,names,target_rate,frames,changed=changed,parents=_parents(bones))
+         if src else bake(names,target_rate,frames))
     if Clip(doc).count!=len(times):
         raise Failure("Baked sample count differs from the requested range")
     return doc

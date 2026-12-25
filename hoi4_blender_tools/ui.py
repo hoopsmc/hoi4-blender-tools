@@ -1,14 +1,13 @@
 """Native Blender menus and the HOI4 sidebar."""
-from pathlib import Path
 from math import radians
 import bpy
 from bpy_extras.io_utils import ImportHelper, ExportHelper
 from bpy_extras.view3d_utils import location_3d_to_region_2d
 from mathutils import Vector, Euler
-from . import api
+from . import wire
 from .blender_export import (
-    animation_document, mesh_document, import_meshfile, import_animfile,
-    export_meshfile, export_animfile,
+    check_scene, import_meshfile, import_animfile,
+    export_meshfile, export_animfile, create_shader,
 )
 
 
@@ -33,10 +32,13 @@ class HOI4_OT_import_mesh(bpy.types.Operator,ImportHelper):
     bl_options={"REGISTER","UNDO"}
     filename_ext=".mesh"
     filter_glob:bpy.props.StringProperty(default="*.mesh",options={"HIDDEN"})
+    graphics:bpy.props.StringProperty(name="Optional .gfx",subtype="FILE_PATH",
+                                      description="Use this file's meshsettings in the preview")
 
     def execute(self,context):
         def run():
-            result=import_meshfile(self.filepath)
+            files=[bpy.path.abspath(self.graphics)] if self.graphics else []
+            result=import_meshfile(self.filepath,gfx_files=files)
             _show(self,result["report"])
             for obj in list(context.selected_objects):
                 obj.select_set(False)
@@ -95,6 +97,60 @@ class HOI4_OT_export_anim(bpy.types.Operator,ExportHelper):
         return _perform(self,run)
 
 
+_SHADERS = (
+    "PdxMeshAdvanced", "PdxMeshAdvancedAnim", "PdxMeshAdvancedSnow",
+    "PdxMeshStandard", "PdxMeshSnow", "PdxMeshTrain", "PdxMeshBorder", "Collision",
+)
+
+
+class HOI4_OT_set_material(bpy.types.Operator):
+    bl_idname="hoi4.set_material"
+    bl_label="Set HOI4 Material"
+    bl_description="Set the active slot's game shader and texture filenames"
+    bl_options={"REGISTER","UNDO"}
+    shader:bpy.props.EnumProperty(name="Shader",items=[(v,v,"") for v in _SHADERS])
+    diffuse:bpy.props.StringProperty(name="Diffuse",description="Diffuse DDS filename")
+    normal:bpy.props.StringProperty(name="Normal",description="Normal DDS filename")
+    specular:bpy.props.StringProperty(name="Specular",description="Specular DDS filename")
+
+    @classmethod
+    def poll(cls,context):
+        return bool(context.active_object and context.active_object.type=="MESH" and context.mode=="OBJECT")
+
+    def invoke(self,context,event):
+        mat=context.active_object.active_material
+        if mat:
+            if mat.get("hoi4_shader") in _SHADERS:
+                self.shader=mat["hoi4_shader"]
+            self.diffuse=mat.get("hoi4_diff","")
+            self.normal=mat.get("hoi4_n","")
+            self.specular=mat.get("hoi4_spec","")
+        return context.window_manager.invoke_props_dialog(self,width=390)
+
+    def execute(self,context):
+        def run():
+            obj=context.active_object
+            mat=obj.active_material
+            fields={"shader":self.shader,"diff":self.diffuse,"n":self.normal,"spec":self.specular}
+            if mat:
+                for key,value in fields.items():
+                    if value or "hoi4_"+key in mat:
+                        mat["hoi4_"+key]=value
+            else:
+                shader=wire.Block("material")
+                for key,value in fields.items():
+                    if value:
+                        shader.put(key,"s",[value])
+                folder=obj.get("hoi4_directory") or bpy.path.abspath("//")
+                mat=create_shader(shader,"HOI4 "+obj.data.name,folder)
+                if obj.material_slots:
+                    obj.active_material=mat
+                else:
+                    obj.data.materials.append(mat)
+            return {"FINISHED"}
+        return _perform(self,run)
+
+
 class HOI4_OT_check(bpy.types.Operator):
     bl_idname="hoi4.check"
     bl_label="Check for HOI4"
@@ -102,27 +158,17 @@ class HOI4_OT_check(bpy.types.Operator):
 
     def execute(self,context):
         def run():
-            count=0
-            ok=True
-            if any(obj.type=="MESH" for obj in context.selected_objects):
-                doc=mesh_document()
-                roots={Path(bpy.path.abspath("//"))}
-                for obj in context.selected_objects:
-                    if obj.get("hoi4_directory"):
-                        roots.add(Path(obj["hoi4_directory"]))
-                report=api.check(doc,roots=roots)
-                ok=_show(self,report) and ok
-                count+=1
-            obj=context.active_object
-            rig=obj if obj and obj.type=="ARMATURE" else obj.find_armature() if obj and obj.type=="MESH" else None
-            if rig and rig.animation_data and rig.animation_data.action:
-                report=api.check(animation_document(target=rig))
-                ok=_show(self,report) and ok
-                count+=1
-            if not count:
-                raise ValueError("Select a model or an armature with an active action")
+            report=check_scene()
+            ok=_show(self,report)
             if ok:
-                self.report({"INFO"},"HOI4 check finished without blocking errors")
+                summary=[]
+                if "mesh" in report:
+                    summary.append(f'{report["mesh"]["streams"]} mesh streams')
+                if "animation" in report:
+                    clip=report["animation"]
+                    summary.append(f'{clip["samples"]} samples at {clip["fps"]:g} fps')
+                summary.append(f'{len(report["issues"])} warnings')
+                self.report({"INFO"},", ".join(summary))
             return {"FINISHED"} if ok else {"CANCELLED"}
         return _perform(self,run)
 
@@ -182,6 +228,8 @@ class HOI4_PT_tools(bpy.types.Panel):
         row.operator("hoi4.export_mesh",text="Mesh")
         row.operator("hoi4.export_anim",text="Animation")
         obj=context.active_object
+        ui.separator()
+        ui.operator("hoi4.set_material",icon="MATERIAL")
         if obj and obj.type=="MESH" and obj.active_material:
             mat=obj.active_material
             for key,label in (("shader","Shader"),("diff","Diffuse"),("n","Normal"),("spec","Specular")):
@@ -201,7 +249,7 @@ def _exports(self,context):
 
 
 _CLASSES=(HOI4_OT_import_mesh,HOI4_OT_import_anim,HOI4_OT_export_mesh,HOI4_OT_export_anim,
-          HOI4_OT_check,HOI4_OT_map,HOI4_PT_tools)
+          HOI4_OT_set_material,HOI4_OT_check,HOI4_OT_map,HOI4_PT_tools)
 
 
 def register():

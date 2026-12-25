@@ -23,7 +23,9 @@ def package():
             item = zipfile.ZipInfo(name,(2026,12,25,0,0,0))
             item.create_system=3
             item.external_attr=0o100644<<16
-            archive.writestr(item,source,compress_type=zipfile.ZIP_DEFLATED,compresslevel=9)
+            # The add-on is small. Store entries directly so different zlib
+            # implementations on release runners cannot change the checksum.
+            archive.writestr(item,source,compress_type=zipfile.ZIP_STORED)
     with zipfile.ZipFile(data) as check:
         if check.testzip() is not None or tuple(check.namelist())!=NAMES:
             raise ValueError("Invalid archive")

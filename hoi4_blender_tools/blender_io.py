@@ -1,17 +1,14 @@
 """Blender adapter. All entry points run on the Blender main thread."""
 import base64
 from contextlib import contextmanager
-from copy import deepcopy
 import hashlib
 from pathlib import Path
-import math
 import bpy
 import numpy as np
 from mathutils import Matrix, Vector, Quaternion
-from . import api, wire
-from .mesh import Corner, stream, hierarchy, texture_exists
+from . import api, wire, gfx
+from .mesh import Corner, stream, rig_layout, texture_exists
 from .rig import BASIS, Rig, xyz
-from .motion import Clip, bake, schedule
 
 PDX_MESHINDEX = "hoi4_index"
 PDX_SHADER = "hoi4_shader"
@@ -99,7 +96,8 @@ def _make_rig(shape,name):
             b["hoi4_name"] = model.names[i]
             b["hoi4_import_name"] = b.name
             b["hoi4_index"] = model.indices[i]
-            b["hoi4_inverse"] = model.ibind[i].reshape(-1).tolist()
+            b["hoi4_inverse"] = model.reference_inverse[i].reshape(-1).tolist()
+            b["hoi4_helper"] = i in model.unbound
             made[i] = b
     finally:
         if rig.mode=="EDIT":
@@ -134,12 +132,21 @@ def _skeleton(rig):
     return sk,indices
 
 
-def create_shader(material,name,directory):
+def create_shader(material,name,directory,*,overrides=None):
     def item(key):
         value = material.get(key) if isinstance(material,wire.Block) else getattr(material,key,None)
+        if isinstance(value,str):
+            return value
         return value[0] if value else ""
     mat = bpy.data.materials.new(name)
-    mat[PDX_SHADER] = item("shader")
+    values={key:item(key) for key in ("shader","diff","n","spec")}
+    for key,value in (overrides or {}).items():
+        if key in values:
+            mat["hoi4_display_"+key]=value
+            if not isinstance(material,wire.Block) or material.get(key) is not None:
+                mat["hoi4_original_"+key]=values[key]
+            values[key]=value
+    mat[PDX_SHADER] = values["shader"]
     if mat[PDX_SHADER]=="Collision":
         return mat
     mat.use_nodes = True
@@ -147,7 +154,7 @@ def create_shader(material,name,directory):
     links = mat.node_tree.links
     bsdf = next((n for n in nodes if n.type=="BSDF_PRINCIPLED"),None)
     for j,key in enumerate(("diff","n","spec")):
-        path = item(key)
+        path = values[key]
         if path or (isinstance(material,wire.Block) and material.get(key) is not None):
             mat["hoi4_"+key] = path
         if not path or not texture_exists(path,[directory]):
@@ -156,6 +163,10 @@ def create_shader(material,name,directory):
         tex.label = key
         tex.location = (-640,320-310*j)
         tex.image = bpy.data.images.load(str(Path(directory)/path.replace("\\","/")),check_existing=True)
+        tex["hoi4_slot"]=key
+        tex["hoi4_filename"]=str(Path(bpy.path.abspath(tex.image.filepath)).resolve())
+        tex["hoi4_root"]=str(Path(directory).resolve())
+        mat["hoi4_image_"+key]=path
         if bsdf and key=="diff":
             links.new(tex.outputs["Color"],bsdf.inputs["Base Color"])
         if bsdf and key=="n":
@@ -164,21 +175,48 @@ def create_shader(material,name,directory):
             tex.image.colorspace_settings.name = "Non-Color"
             links.new(tex.outputs["Color"],normal.inputs["Color"])
             links.new(normal.outputs["Normal"],bsdf.inputs["Normal"])
+        if bsdf and key=="spec":
+            tex.image.colorspace_settings.name = "Non-Color"
+            links.new(tex.outputs["Color"],bsdf.inputs["Specular IOR Level"])
     return mat
 
 
 def _material(mat):
     if mat is None or not mat.get(PDX_SHADER):
-        raise Failure("Expected a material with a HOI4 shader")
+        raise Failure("Choose Set HOI4 Material in the HOI4 panel for this material slot")
     result = wire.Block("material")
-    result.put("shader","s",[mat[PDX_SHADER]])
-    for key in ("diff","n","spec"):
-        if "hoi4_"+key in mat:
-            result.put(key,"s",[mat["hoi4_"+key]])
+    for key in ("shader","diff","n","spec"):
+        prop="hoi4_"+key
+        if prop not in mat:
+            continue
+        value=mat[prop]
+        if "hoi4_image_"+key in mat:
+            nodes=[n for n in mat.node_tree.nodes if n.get("hoi4_slot")==key] if mat.node_tree else []
+            if len(nodes)!=1 or not nodes[0].image:
+                raise Failure(f"{mat.name}: {key} image was removed or duplicated. Use Set HOI4 Material")
+            node=nodes[0]
+            actual=Path(bpy.path.abspath(node.image.filepath,library=node.image.library)).resolve() if node.image.filepath else None
+            if actual!=Path(node["hoi4_filename"]):
+                if actual is None:
+                    image=node.image.name
+                elif actual.is_relative_to(Path(node["hoi4_root"])):
+                    image=actual.relative_to(Path(node["hoi4_root"])).as_posix()
+                elif value!=mat["hoi4_image_"+key]:
+                    image=value
+                else:
+                    raise Failure(f"{mat.name}: set a relative {key} filename for the image outside the model folder")
+                if value not in (image,mat["hoi4_image_"+key]):
+                    raise Failure(f"{mat.name}: {key} image and HOI4 filename disagree")
+                value=image
+        if value==mat.get("hoi4_display_"+key):
+            if "hoi4_original_"+key not in mat:
+                continue
+            value=mat["hoi4_original_"+key]
+        result.put(key,"s",[value])
     return result
 
 
-def _mesh_object(shape,part,rig,folder):
+def _mesh_object(shape,part,rig,folder,overrides):
     mesh = bpy.data.meshes.new(shape.name)
     obj = _linked(shape.name,mesh)
     pos = np.asarray(part.get("p")).reshape(-1,3)
@@ -186,7 +224,7 @@ def _mesh_object(shape,part,rig,folder):
     mesh.from_pydata(pos[:,[0,2,1]].tolist(),[],tri[:,[0,2,1]].tolist(),shade_flat=False)
     mesh.update()
     shader = part.one("material")
-    mat = create_shader(shader,"HOI4 "+shape.name,folder)
+    mat = create_shader(shader,"HOI4 "+shape.name,folder,overrides=overrides)
     mesh.materials.append(mat)
     if mat[PDX_SHADER]=="Collision":
         obj.display_type="WIRE"
@@ -212,12 +250,34 @@ def _mesh_object(shape,part,rig,folder):
     if skin is not None:
         if rig is None:
             raise Failure(f"{shape.name}: skin without skeleton")
+        if skin.original_unweighted:
+            helpers=mesh.attributes.new("hoi4_helper_row","INT","POINT")
+            for row,_ in skin.original_unweighted:
+                # Zero means no provenance. A Blender point attribute follows
+                # the original vertex through deletion, seams and reindexing.
+                helpers.data[row].value=row+1
         groups = {b["hoi4_index"]:obj.vertex_groups.new(name=b.name) for b in _rig_order(rig)}
         for i,(ix,w) in enumerate(zip(skin.get("ix"),skin.get("w"))):
             if w>0:
                 groups[ix].add([i//4],w,"ADD")
         obj.modifiers.new("HOI4 skin","ARMATURE").object=rig
     return obj
+
+
+def _surface_signature(mesh):
+    """Only these inputs invalidate the point tangents supplied by the file."""
+    digest=hashlib.sha256()
+    def add(items,key,width,dtype=np.float32):
+        data=np.empty(len(items)*width,dtype=dtype)
+        items.foreach_get(key,data)
+        digest.update(data.tobytes())
+    add(mesh.vertices,"co",3)
+    add(mesh.loops,"vertex_index",1,np.int32)
+    add(mesh.polygons,"loop_total",1,np.int32)
+    add(mesh.corner_normals,"vector",3)
+    if mesh.uv_layers:
+        add(mesh.uv_layers[0].data,"uv",2)
+    return digest.hexdigest()
 
 
 def _capture(obj,slot,rig,source=None):
@@ -236,11 +296,21 @@ def _capture(obj,slot,rig,source=None):
     mesh.calc_loop_triangles()
     uv = list(mesh.uv_layers)
     has_n = source is None or source.get("n") is not None
-    has_t = bool(uv) and (source is None or source.get("ta") is not None)
-    if has_t:
+    has_t = bool(uv) if source is None else source.get("ta") is not None
+    use_points=has_t and source is not None and _surface_signature(mesh)==obj.get("hoi4_surface")
+    if use_points:
+        vectors=mesh.attributes.get("hoi4_tangent")
+        signs=mesh.attributes.get("hoi4_sign")
+        if (not vectors or not signs or vectors.domain!="POINT" or signs.domain!="POINT"
+                or vectors.data_type!="FLOAT_VECTOR" or signs.data_type!="FLOAT"):
+            raise Failure(f"{obj.name}: original tangent or handedness attribute missing")
+    elif has_t:
+        if not uv:
+            raise Failure(f"{obj.name}: cannot recalculate tangents without a UV layer")
         mesh.calc_tangents(uvmap=uv[0].name)
     indices = _skeleton(rig)[1] if rig else {}
     skinned = any(mod.type=="ARMATURE" for mod in obj.modifiers)
+    helpers=mesh.attributes.get("hoi4_helper_row")
     if skinned and not indices:
         raise Failure(f"{obj.name}: missing armature")
     def corner(index):
@@ -249,10 +319,14 @@ def _capture(obj,slot,rig,source=None):
         position=tuple(transform @ v.co)
         normal=tuple((normal_matrix @ mesh.corner_normals[index].vector).normalized()) if has_n else ()
         tangent=()
-        if has_t:
+        if use_points:
+            t=linear @ vectors.data[v.index].vector
+            tangent=(*t,signs.data[v.index].value)
+        elif has_t:
             t=(linear @ loop.tangent).normalized()
             tangent=(*t,loop.bitangent_sign*(1 if linear.determinant()<0 else -1))
         weights=[]
+        helper_row=None
         if skinned:
             for g in v.groups:
                 if g.weight<=0:
@@ -261,20 +335,21 @@ def _capture(obj,slot,rig,source=None):
                 if group not in indices:
                     raise Failure(f"{obj.name}, vertex {v.index}: missing bone {group}")
                 weights.append((indices[group],g.weight))
-            if not weights and source is not None and source.blocks("skin"):
-                old=source.one("skin")
-                row=old.get("w")[4*v.index:4*v.index+4]
-                if len(row)==4 and not any(row):
+            if not weights and helpers and source is not None and source.blocks("skin"):
+                if helpers.domain!="POINT" or helpers.data_type!="INT":
+                    raise Failure(f"{obj.name}: invalid helper provenance attribute")
+                if helpers.data[v.index].value>0:
+                    helper_row=helpers.data[v.index].value-1
                     weights=[(-1,0.0)]
             if not weights:
                 raise Failure(f"{obj.name}, vertex {v.index}: no positive bone weight")
         uvs=tuple((float(l.data[index].uv[0]),1-float(l.data[index].uv[1])) for l in uv)
-        return Corner(v.index,position,normal,tangent,uvs,tuple(weights))
+        return Corner(v.index,position,normal,tangent,uvs,tuple(weights),helper_row)
     triangles=([corner(t.loops[i]) for i in winding] for t in mesh.loop_triangles if t.material_index==slot)
     try:
         part=stream(triangles,mat,name=f"{obj.name}[{slot}]",source=source)
     finally:
-        if has_t:
+        if has_t and not use_points:
             mesh.free_tangents()
     return part
 
@@ -283,6 +358,11 @@ def _signature(part):
     doc=wire.Document()
     doc.root.entries.append(part)
     return _tag(doc)
+
+
+def _geometry_signature(part):
+    return _signature(wire.Block(part.name,[entry for entry in part.entries
+                                            if entry.name!="material"]))
 
 
 @contextmanager
@@ -320,7 +400,7 @@ def _location(empty):
     return loc
 
 
-def _read_locator(loc,rigs):
+def _read_locator(loc,rigs,matches):
     t=Vector(loc.get("p"))
     x,y,z,w=loc.get("q")
     m=Matrix.Translation(t) @ Quaternion((w,x,y,z)).to_matrix().to_4x4()
@@ -334,10 +414,11 @@ def _read_locator(loc,rigs):
     empty.empty_display_size=0.15
     if loc.get("pa"):
         parent=loc.get("pa")[0]
-        matches=[(r,b) for r in rigs for b in r.data.bones if _bone_id(b)==parent]
-        if len(matches)!=1:
-            raise Failure(f"{loc.name}: ambiguous locator parent {parent}")
-        rig,b=matches[0]
+        if not matches.get(parent):
+            raise Failure(f"{loc.name}: missing locator parent {parent}")
+        shape,ix=matches[parent][0]
+        rig=rigs[shape]
+        b=next(b for b in rig.data.bones if b.get("hoi4_index")==ix)
         empty.parent=rig
         empty.parent_type="BONE"
         empty.parent_bone=b.name
@@ -347,44 +428,56 @@ def _read_locator(loc,rigs):
     return empty
 
 
-def import_meshfile(filepath,*,imp_mesh=True,imp_skel=True,imp_locs=True,join_materials=False,bonespace=False):
+def import_meshfile(filepath,*,imp_mesh=True,imp_skel=True,imp_locs=True,join_materials=False,
+                    bonespace=False,gfx_files=()):
     if bonespace or join_materials:
         raise Failure("Import uses separate material streams in armature space")
     path=Path(filepath)
     doc=wire.read(path)
-    report=api.check(doc,roots=[path.parent])
+    overrides=gfx.overrides_for(path,gfx_files)
+    report=api.check(doc,roots=[path.parent],overrides=overrides)
     if not report["ok"] or report.get("type")!="mesh":
         raise Failure(str(report["issues"]))
     source=_keep(doc)
     rigs={}
     objects=[]
-    for i,shape in enumerate(doc.root.one("object").blocks()):
-        rig=None
-        sk=shape.one("skeleton",required=False)
-        if sk and imp_skel:
-            key=_signature(sk)
-            if key not in rigs:
-                rigs[key]=_make_rig(shape,path.stem)
-                rigs[key]["hoi4_source"]=source
-            rig=rigs[key]
+    shapes=doc.root.one("object").blocks()
+    shape_rigs,matches=rig_layout(shapes)
+    if imp_skel:
+        for key in dict.fromkeys(shape_rigs.values()):
+            rigs[key]=_make_rig(shapes[key],path.stem)
+            rigs[key]["hoi4_source"]=source
+    elif imp_locs and matches:
+        raise Failure("Import the skeleton with bone-parented locators")
+    for i,shape in enumerate(shapes):
+        rig=rigs.get(shape_rigs.get(i))
         if imp_mesh:
             for j,m in enumerate(shape.blocks("mesh")):
-                obj=_mesh_object(shape,m,rig,path.parent)
+                settings=overrides.get((shape.name,j),{})
+                obj=_mesh_object(shape,m,rig,path.parent,settings)
+                if settings:
+                    obj["hoi4_overrides"]=settings
                 obj["hoi4_directory"]=str(path.parent.resolve())
                 obj["hoi4_shape"]=shape.name
                 obj["hoi4_shape_id"]=i
                 obj[PDX_MESHINDEX]=j
+                obj["hoi4_original_slot"]=[i,j]
                 obj["hoi4_source"]=source
-                obj["hoi4_baseline"]=_signature(_capture(obj,0,rig,m))
+                if m.get("ta") is not None:
+                    obj["hoi4_surface"]=_surface_signature(obj.data)
+                snapshot=_capture(obj,0,rig,m)
+                obj["hoi4_geometry"]=_geometry_signature(snapshot)
+                obj["hoi4_baseline"]=_signature(snapshot)
                 objects.append(obj)
     locators=[]
     loc=doc.root.one("locator",required=False)
     if imp_locs and loc:
         with _at_rest(rigs.values()):
             for j,part in enumerate(loc.blocks()):
-                obj=_read_locator(part,rigs.values())
+                obj=_read_locator(part,rigs,matches)
                 obj["hoi4_source"]=source
                 obj["hoi4_locator_id"]=j
+                obj["hoi4_original_locator"]=j
                 bpy.context.view_layer.update()
                 obj["hoi4_baseline"]=_signature(_location(obj))
                 locators.append(obj)
