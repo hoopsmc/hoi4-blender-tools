@@ -112,7 +112,8 @@ blender --background \
   --factory-startup \
   --offline-mode \
   --python-exit-code 1 \
-  --python examples/build_scout.py \
+  --python \
+    examples/build_scout.py \
   -- scout
 ```
 
