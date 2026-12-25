@@ -42,42 +42,42 @@
 <table>
   <tr>
     <td>
-      <a href="docs/images/import.webp"><img src="docs/images/import.webp" width="360" align="left" alt="The Scout aircraft opened from a game mesh file"></a>
+      <a href="docs/images/import.webp"><img src="docs/images/import.webp" width="320" align="left" alt="The Scout aircraft opened from a game mesh file"></a>
       <b>Import</b><br>
       Opens <code>.mesh</code> and <code>.anim</code> files with their materials, UVs, bones, weights, collision shapes and locators.
     </td>
   </tr>
   <tr>
     <td>
-      <a href="docs/images/edit.webp"><img src="docs/images/edit.webp" width="360" align="left" alt="The Scout aircraft with every edge of its 17,536 triangles drawn"></a>
+      <a href="docs/images/edit.webp"><img src="docs/images/edit.webp" width="320" align="left" alt="The Scout aircraft with every edge of its 17,536 triangles drawn"></a>
       <b>Edit</b><br>
       Change the model with Blender's own tools. Rename parts and locators, set shaders and textures from the HOI4 panel, and edit animation tracks.
     </td>
   </tr>
   <tr>
     <td>
-      <a href="docs/images/check.webp"><img src="docs/images/check.webp" width="360" align="left" alt="Output of the check command for the Scout model"></a>
+      <a href="docs/images/check.webp"><img src="docs/images/check.webp" width="320" align="left" alt="Output of the check command for the Scout model"></a>
       <b>Check</b><br>
       Finds missing bones, invalid weights, loose vertices, unapplied scale and textures that cannot be found, before you start the game.
     </td>
   </tr>
   <tr>
     <td>
-      <a href="docs/images/export.webp"><img src="docs/images/export.webp" width="360" align="left" alt="The Scout aircraft seen from behind"></a>
+      <a href="docs/images/export.webp"><img src="docs/images/export.webp" width="320" align="left" alt="The Scout aircraft seen from behind"></a>
       <b>Export</b><br>
       Writes a copy for your mod. The Scout exported again without edits produced an identical file in Blender 5.2.2.
     </td>
   </tr>
   <tr>
     <td>
-      <a href="docs/images/distance.webp"><img src="docs/images/distance.webp" width="360" align="left" alt="The Scout aircraft rendered small, as seen from far away"></a>
+      <a href="docs/images/distance.webp"><img src="docs/images/distance.webp" width="320" align="left" alt="The Scout aircraft rendered small, as seen from far away"></a>
       <b>Preview at map distance</b><br>
       <b>Map Distance</b> shows the unit at about the size it has on the map. The preview uses Blender's lighting.
     </td>
   </tr>
   <tr>
     <td>
-      <a href="docs/images/terminal.webp"><img src="docs/images/terminal.webp" width="360" align="left" alt="A round trip of the Scout mesh from the command line"></a>
+      <a href="docs/images/terminal.webp"><img src="docs/images/terminal.webp" width="320" align="left" alt="A round trip of the Scout mesh from the command line"></a>
       <b>Scripts and terminal</b><br>
       The same checks and round trips run from <a href="docs/python.md">Python</a> or the command line, without Blender. Each command prints JSON.
     </td>
