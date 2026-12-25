@@ -1,0 +1,257 @@
+"""HOI4 mesh stream construction and inspection, independent of the UI."""
+from collections import Counter, defaultdict
+from copy import deepcopy
+from dataclasses import dataclass
+from math import isfinite, sqrt
+from pathlib import Path, PureWindowsPath
+import re
+from .wire import Block, Field, FormatError
+from .motion import require
+
+
+@dataclass(frozen=True)
+class Corner:
+    vertex: int
+    position: tuple
+    normal: tuple = ()
+    tangent: tuple = ()
+    uv: tuple = ()
+    weights: tuple = ()
+
+
+def influences(pairs, *, where="vertex"):
+    merged = defaultdict(float)
+    for bone, weight in pairs:
+        if not isfinite(weight) or weight < 0:
+            raise FormatError(f"{where}: negative or nonfinite weight")
+        if weight:
+            if type(bone) is not int or bone < 0:
+                raise FormatError(f"{where}: invalid joint {bone!r}")
+            merged[bone] += weight
+    ordered = sorted(merged.items(), key=lambda p: (-p[1], p[0]))
+    if len(ordered) > 4:
+        raise FormatError(f"{where}: {len(ordered)} influences, would drop {ordered[4:]}")
+    if not ordered or abs(sum(merged.values()) - 1) > 1e-4:
+        raise FormatError(f"{where}: weights sum to {sum(merged.values()):g}, expected 1")
+    return tuple(ordered)
+
+
+def stream(triangles, material, *, name="stream", source=None):
+    """Build triangles from corners. Separate source vertices stay distinct at coincident cuts."""
+    records = {}
+    indices = []
+    schema = None
+    for face, triangle in enumerate(triangles):
+        if len(triangle) != 3:
+            raise FormatError(f"{name}, face {face}: expected a triangle")
+        for c in triangle:
+            layout = len(c.normal), len(c.tangent), len(c.uv), bool(c.weights)
+            if schema is None:
+                schema = layout
+            if (layout != schema or len(c.position) != 3 or layout[0] not in (0, 3) or
+                    layout[1] not in (0, 4) or any(len(uv) != 2 for uv in c.uv)):
+                raise FormatError(f"{name}, face {face}: inconsistent corner data")
+            if not all(map(isfinite, (*c.position, *c.normal, *c.tangent, *(x for uv in c.uv for x in uv)))):
+                raise FormatError(f"{name}, face {face}: nonfinite vertex or normal")
+            if c.weights:
+                if source is not None and not any(w for _,w in c.weights):
+                    skin = source.one("skin")
+                    a = 4 * c.vertex
+                    if a < 0 or a+4 > len(skin.get("w")) or any(skin.get("w")[a:a+4]):
+                        raise FormatError(f"{name}, vertex {c.vertex}: newly unweighted")
+                    w = tuple(zip(skin.get("ix")[a:a+4], skin.get("w")[a:a+4]))
+                else:
+                    w = influences(c.weights, where=f"{name}, vertex {c.vertex}")
+                c = Corner(c.vertex,c.position,c.normal,c.tangent,c.uv,w)
+            indices.append(records.setdefault(c,len(records)))
+    if not records or len(records) > 65535:
+        raise FormatError(f"{name}: {len(records)} vertices, expected 1 to 65535 in one material")
+    ordered = sorted(records, key=lambda c: c.vertex)
+    remap = [0] * len(ordered)
+    for j,c in enumerate(ordered):
+        remap[records[c]] = j
+    result = Block("mesh")
+    for k, attr in (("p","position"), ("n","normal"), ("ta","tangent")):
+        if getattr(ordered[0], attr):
+            result.put(k, "f", (v for c in ordered for v in getattr(c,attr)))
+    for layer in range(schema[2]):
+        result.put(f"u{layer}", "f", (v for c in ordered for v in c.uv[layer]))
+    result.put("tri", "i", (remap[i] for i in indices))
+    box = result.add("aabb")
+    for key, fn in (("min",min),("max",max)):
+        box.put(key, "f", (fn(c.position[j] for c in ordered) for j in range(3)))
+    if material.name != "material":
+        raise FormatError("Missing material block")
+    result.entries.append(deepcopy(material))
+    if schema[3]:
+        skin = result.add("skin")
+        skin.put("bones", "i", [max(1,max(sum(w!=0 for _,w in c.weights) for c in ordered))])
+        rows = [c.weights + ((-1, 0.0),) * (4-len(c.weights)) for c in ordered]
+        skin.put("ix","i",(i for row in rows for i,w in row))
+        skin.put("w","f",(w for row in rows for i,w in row))
+    same = source is not None and source.get("p") == result.get("p")
+    if source is not None:
+        recognized = {"p","n","ta","tri","boundingsphere"}
+        unknown = [f.name for f in source.fields() if f.name not in recognized and not re.fullmatch(r"u\d+",f.name)]
+        unknown += [b.name for b in source.blocks() if b.name not in ("skin","material","aabb")]
+        removed = [f.name for f in source.fields() if f.name!="boundingsphere" and result.get(f.name) is None]
+        if source.blocks("skin") and not result.blocks("skin"):
+            removed.append("skin")
+        if unknown or removed:
+            raise FormatError(f"{name}: rebuilding would discard fields {unknown+removed}")
+        if same:
+            result.entries[result.entries.index(box)] = deepcopy(source.one("aabb"))
+    if source is None or source.get("boundingsphere") is not None:
+        if same:
+            sphere = require(source,"boundingsphere","f",4)
+        else:
+            center = tuple((a+b)/2 for a,b in zip(box.get("min"),box.get("max")))
+            radius = sqrt(max(sum((x-y)**2 for x,y in zip(c.position,center)) for c in ordered))
+            sphere = (*center,radius)
+        result.put("boundingsphere","f",sphere)
+    return result
+
+
+def hierarchy(shape):
+    sk = shape.one("skeleton",required=False)
+    if sk is None:
+        return {}, {}
+    joints, parent = {}, {}
+    for bone in sk.blocks():
+        ix = require(bone,"ix","i",1)[0]
+        if ix < 0 or ix in joints:
+            raise FormatError(f"{shape.name}/{bone.name}: invalid or repeated index {ix}")
+        require(bone,"tx","f",12)
+        joints[ix] = bone
+        parent[ix] = require(bone,"pa","i",1)[0] if bone.get("pa") is not None else -1
+    done = set()
+    for ix in joints:
+        seen = set()
+        while ix != -1 and ix not in done:
+            if ix not in joints or ix in seen:
+                raise FormatError(f"{shape.name}: missing parent or cycle at joint {ix}")
+            seen.add(ix)
+            ix = parent[ix]
+        done.update(seen)
+    return joints, parent
+
+
+def texture_exists(filename, roots):
+    if not filename or "\0" in filename:
+        return False
+    relative = PureWindowsPath(filename)
+    if relative.anchor or ".." in relative.parts or ":" in filename:
+        return False
+    for root in roots:
+        root = Path(root).resolve()
+        target = root.joinpath(*relative.parts).resolve()
+        if target.is_relative_to(root) and target.is_file():
+            return True
+    return False
+
+
+def inspect_mesh(doc, *, roots=(), overrides=None, expected_bones=None, scale=None, up="Y"):
+    rows = []
+    def note(severity,code,where,message,**detail):
+        rows.append(dict(severity=severity,code=code,where=where,message=message,**detail))
+
+    if up != "Y":
+        note("error","AXIS","object","Game geometry must be Y up",observed=up)
+    if scale is not None and (len(scale)!=3 or any(not isfinite(x) or abs(x-1)>1e-5 for x in scale)):
+        note("error","SCALE","object","Resolve unapplied object scale before binding",observed=list(scale))
+    objects = doc.root.one("object")
+    names = set()
+    total = 0
+    for index, shape in enumerate(objects.blocks()):
+        where = f"object/{shape.name}[{index}]"
+        try:
+            joints, parents = hierarchy(shape)
+        except FormatError as exc:
+            note("error","SKELETON",where,str(exc))
+            continue
+        bone_names = [b.name for b in joints.values()]
+        names.update(bone_names)
+        repeats = [name for name,n in Counter(bone_names).items() if n>1]
+        if repeats:
+            note("warning","REPEATED_NAMES",where,"Use indexed tracks for repeated names",bones=repeats)
+        for j,m in enumerate(shape.blocks("mesh")):
+            total += 1
+            label = f"{where}/mesh[{j}]"
+            try:
+                positions = require(m,"p","f")
+                n = len(positions)//3
+                if len(positions)%3 or not 1<=n<=65535:
+                    raise FormatError(f"Invalid coordinate count {len(positions)}")
+                indices = require(m,"tri","i")
+                if not indices or len(indices)%3:
+                    raise FormatError("Expected a sequence of triangles")
+                if min(indices)<0 or max(indices)>=n:
+                    raise FormatError(f"Index outside [0,{n-1}]")
+                loose = sorted(set(range(n)).difference(indices))
+                if loose:
+                    note("error","LOOSE_VERTEX",label,"Vertices unused by triangles",count=len(loose),vertices=loose[:12])
+                for f in m.fields():
+                    width = {"n":3,"ta":4}.get(f.name,2 if re.fullmatch(r"u\d+",f.name) else None)
+                    if width:
+                        require(m,f.name,"f",width*n)
+                mat = m.one("material")
+                shader = require(mat,"shader","s",1)[0]
+                if not shader:
+                    note("error","SHADER",label,"Material has no shader")
+                if shader!="Collision":
+                    material = (overrides or {}).get((shape.name,j),{})
+                    for key in ("diff","n","spec"):
+                        if key not in material and mat.get(key) is None and key!="diff":
+                            continue
+                        value = material.get(key,(mat.get(key) or [""])[0])
+                        if not value or (roots and not texture_exists(value,roots)):
+                            note("warning","TEXTURE",label,"Texture unresolved, check .gfx overrides and DDS files",slot=key,filename=value)
+                skin = m.one("skin",required=False)
+                if skin is not None:
+                    width = require(skin,"bones","i",1)[0]
+                    if not 1<=width<=4:
+                        raise FormatError(f"Declared influences {width}, expected 1 to 4")
+                    ix = require(skin,"ix","i",n*4)
+                    weight = require(skin,"w","f",n*4)
+                    trouble = Counter()
+                    examples = {}
+                    for a in range(0,n*4,4):
+                        row = weight[a:a+4]
+                        faults = []
+                        if not any(row):
+                            faults.append("UNWEIGHTED")
+                        elif min(row)<-1e-6 or max(row)>1+1e-6 or abs(sum(row)-1)>1e-3:
+                            faults.append("WEIGHTS")
+                        if any(row[k]!=0 and ix[a+k] not in joints for k in range(4)):
+                            faults.append("BIND")
+                        if any(row[width:]):
+                            faults.append("INFLUENCES")
+                        for fault in faults:
+                            trouble[fault] += 1
+                            examples.setdefault(fault,a//4)
+                    for code,count in trouble.items():
+                        if code=="UNWEIGHTED" and doc.unchanged():
+                            note("warning",code,label,"Original unweighted vertices preserved",count=count,vertex=examples[code])
+                        else:
+                            note("error",code,label,"Invalid skin row",count=count,vertex=examples[code])
+            except FormatError as exc:
+                note("error","STREAM",label,str(exc))
+    if expected_bones is not None:
+        missing = sorted(set(expected_bones)-names)
+        extra = sorted(names-set(expected_bones))
+        if missing or extra:
+            note("error","BONE_SET","skeleton","Missing, added or renamed bones",missing=missing,added=extra)
+    locs = doc.root.one("locator",required=False)
+    for loc in locs.blocks() if locs else ():
+        try:
+            require(loc,"p","f",3)
+            require(loc,"q","f",4)
+            if loc.get("tx") is not None:
+                require(loc,"tx","f",16)
+            if loc.get("pa") is not None:
+                parent = require(loc,"pa","s",1)[0]
+                if parent not in names:
+                    note("error","LOCATOR_PARENT",loc.name,"Missing locator parent",bone=parent)
+        except FormatError as exc:
+            note("error","LOCATOR",loc.name,str(exc))
+    return dict(streams=total,bones=sorted(names),issues=rows)

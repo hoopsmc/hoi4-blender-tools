@@ -1,0 +1,45 @@
+name: Test and package
+on:
+  pull_request:
+  push:
+    branches: [main]
+    tags: ['v*']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  check:
+    strategy:
+      matrix:
+        os: [windows-latest, ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.13'
+      - run: python -B -m tests.test_core
+      - run: python -B scripts/package.py
+  draft:
+    needs: check
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.13'
+      - name: Check release version
+        run: |
+          version=$(python -B -c "import tomllib, pathlib; print(tomllib.loads(pathlib.Path('hoi4_blender_tools/blender_manifest.toml').read_text())['version'])")
+          test "$GITHUB_REF_NAME" = "v$version"
+      - run: python -B scripts/package.py
+      - run: gh release create "$GITHUB_REF_NAME" --verify-tag --draft --title "HOI4 Blender Tools $GITHUB_REF_NAME" --notes-file CHANGELOG.md dist/*.zip dist/*.sha256
+        env:
+          GH_TOKEN: ${{ github.token }}

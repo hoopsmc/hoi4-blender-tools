@@ -1,0 +1,13 @@
+schema_version = "1.0.0"
+id = "hoi4_blender_tools"
+version = "0.1.0"
+name = "HOI4 Blender Tools"
+tagline = "Edit and check Hearts of Iron IV models and animations"
+maintainer = "Hoops McCann"
+type = "add-on"
+tags = ["Import-Export", "Animation"]
+blender_version_min = "5.1.0"
+license = ["SPDX:GPL-3.0-or-later"]
+
+[permissions]
+files = "Read and save selected models, animations and textures"
