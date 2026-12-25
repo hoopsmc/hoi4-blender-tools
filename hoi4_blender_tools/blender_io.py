@@ -36,7 +36,26 @@ def _original(data):
 def _linked(name,data):
     obj = bpy.data.objects.new(name,data)
     bpy.context.collection.objects.link(obj)
+    # Keep Blender's actual name, including any suffix added on collision.
+    obj["hoi4_import_name"] = obj.name
     return obj
+
+
+def _export_name(obj,original):
+    imported=obj.get("hoi4_import_name")
+    if imported is None:
+        if obj.get("hoi4_source") is not None and obj.name!=original:
+            raise Failure(f"{obj.name}: reimport the model to distinguish a rename from a Blender suffix")
+        return original
+    if obj.name==imported:
+        return original
+    try:
+        encoded=wire.wire_name(obj.name)
+    except UnicodeEncodeError as exc:
+        raise Failure(f"{obj.name}: HOI4 names must use Latin-1 characters") from exc
+    if encoded.startswith(b"["):
+        raise Failure(f"{obj.name}: a HOI4 name cannot start with [")
+    return obj.name
 
 
 def _rig(target=None):
@@ -390,7 +409,7 @@ def _location(empty):
         matrix=(C @ _bind(rig,bone) @ C).inverted() @ matrix
     m=C @ matrix @ C
     t,q,s=m.decompose()
-    loc=wire.Block(empty.get("hoi4_name",empty.name))
+    loc=wire.Block(_export_name(empty,empty.get("hoi4_name",empty.name)))
     loc.put("p","f",t)
     loc.put("q","f",(q.x,q.y,q.z,q.w))
     if any(abs(x-1)>1e-6 for x in s) or empty.get("hoi4_matrix",False):

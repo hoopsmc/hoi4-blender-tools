@@ -7,13 +7,13 @@ from math import floor
 import bpy
 import numpy as np
 from mathutils import Matrix
-from . import wire, api
+from . import __version__, wire, api
 from .motion import Clip, bake, schedule, rebake, check_expansion, match_tracks
 from .rig import matrix
 from .blender_io import (
     C, Failure, PDX_SHADER, PDX_MESHINDEX, _at_rest, _bind, _bone_id, _capture,
     _keep, _location, _original, _rig, _rig_order, _signature, _skeleton,
-    _geometry_signature, create_shader, import_meshfile,
+    _export_name, _geometry_signature, create_shader, import_meshfile,
 )
 
 
@@ -86,11 +86,47 @@ def _mesh_rig(obj):
     return active.object
 
 
+def _check_imported_members(objects):
+    seen={}
+    additions=set()
+    for obj in objects:
+        if obj.get("hoi4_source") is None:
+            additions.add(obj.name)
+            continue
+        # A Blender duplicate inherits the source pointer and the original slot.
+        key=(obj["hoi4_shape_id"],obj[PDX_MESHINDEX]) if obj.type=="MESH" else (obj["hoi4_locator_id"],)
+        if key in seen:
+            additions.update((seen[key],obj.name))
+        seen[key]=obj.name
+    if additions:
+        raise Failure(f"Version {__version__} cannot add new parts or locators to an imported model. "
+                      f"Check new or duplicated objects: {', '.join(sorted(additions))}")
+
+
+def _rename_shapes(models,meshes):
+    # Each material stream is a Blender object, but the file has one name
+    # per shape. A sibling that kept its generated suffix must not undo an edit.
+    shapes=models.blocks()
+    changed={}
+    for obj in meshes:
+        index=obj["hoi4_shape_id"]
+        original=shapes[index].name
+        name=_export_name(obj,original)
+        if name!=original:
+            if index in changed and changed[index]!=name:
+                raise Failure(f"{changed[index]} and {name} share one shape. Rename only one of its objects")
+            changed[index]=name
+    for index,name in changed.items():
+        shapes[index].name=name
+
+
 def mesh_document(selected=True):
     meshes,locators,rigs=_members(selected)
-    sources={o.get("hoi4_source") for o in meshes+locators}
+    sources={o.get("hoi4_source") for o in meshes+locators} - {None}
     if len(sources)>1:
         raise Failure("Select objects from one model per export")
+    if sources:
+        _check_imported_members(meshes+locators)
     original=_original(meshes[0])
     if original:
         doc=deepcopy(original)
@@ -99,6 +135,7 @@ def mesh_document(selected=True):
         original_keys={(i,j) for i,s in enumerate(models.blocks()) for j,_ in enumerate(s.blocks("mesh"))}
         if scene_keys!=original_keys or len(scene_keys)!=len(meshes):
             raise Failure("Missing or repeated imported streams. Select the complete model")
+        _rename_shapes(models,meshes)
         loc=doc.root.one("locator",required=False)
         expected=len(loc.blocks()) if loc else 0
         if sorted(o.get("hoi4_locator_id",-1) for o in locators)!=list(range(expected)):
@@ -164,10 +201,16 @@ def mesh_document(selected=True):
                 if o.get("hoi4_original_locator")!=o["hoi4_locator_id"]:
                     raise Failure(f"{o.name}: imported locator reassigned")
                 prev=loc.blocks()[o["hoi4_locator_id"]]
+                # Compare the transform under the original name. A name-only
+                # edit must preserve the exact floats and any additional fields.
+                name=candidate.name
+                candidate.name=prev.name
                 if _signature(candidate)!=o.get("hoi4_baseline"):
                     if set(f.name for f in prev.fields())-{"pa","q","tx","p"} or prev.blocks():
                         raise Failure(f"{o.name}: unknown locator data would be discarded")
                     loc.replace(prev,candidate)
+                    prev=candidate
+                prev.name=name
             else:
                 loc.entries.append(candidate)
     return doc

@@ -5,6 +5,7 @@
 Install `hoi4_blender_tools-0.1.0.zip` in Blender 5.1 or 5.2. Open **Edit → Preferences → Get Extensions**, choose **Install from Disk** from the menu and select the ZIP. In the 3D Viewport, press **N** and open the **HOI4** tab.
 
 - Import and export Hearts of Iron IV meshes, materials, UV layers, skin weights, bones, collision shapes and locators.
+- Rename imported parts and locators in Blender and export their new names and positions.
 - Edit animation tracks on a chosen armature and preserve the original frame rate independently of the scene.
 - Set material filenames from the HOI4 panel and load texture overrides from a graphics definition.
 - Check the selection for missing bones, invalid weights, loose vertices, unapplied scale and unresolved textures.

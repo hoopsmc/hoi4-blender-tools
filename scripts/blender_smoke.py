@@ -1,4 +1,5 @@
 """Run in a disposable, factory-startup background Blender process."""
+from copy import deepcopy
 from pathlib import Path
 from importlib import import_module
 import os
@@ -89,6 +90,72 @@ def new_model(directory):
     assert doc.root.one("locator").one(tip.name).get("pa")==[bone.name]
     mat=part.one("material")
     assert [mat.get(k)[0] for k in ("diff","n","spec")]==["paint.dds","surface.dds","metal.dds"]
+
+
+def exercise_names(directory):
+    # Two Blender objects can share one file shape. Reserve both base names
+    # first so automatic Blender suffixes cannot be mistaken for edits.
+    for name in ("sample","tip"):
+        if name not in bpy.data.objects:
+            bpy.context.collection.objects.link(bpy.data.objects.new(name,None))
+    bpy.ops.object.select_all(action="DESELECT")
+    src=directory/"names.mesh"
+    out=directory/"renamed.mesh"
+    doc=sample()
+    shape=doc.root.one("object").one("sample")
+    shape.entries.insert(1,deepcopy(shape.one("mesh")))
+    assert api.save(src,doc)["ok"]
+    imported=import_meshfile(src)
+    first,part=imported["objects"]
+    point,=imported["locators"]
+    assert point.name!="tip" and first.name!="sample" and part.name!="sample"
+    for obj in (first,part,point,*imported["armatures"]):
+        obj.select_set(True)
+    bpy.context.view_layer.objects.active=first
+    export_meshfile(out)
+    assert src.read_bytes()==out.read_bytes()
+
+    point.name="flash_point"
+    export_meshfile(out)
+    expected=wire.read(src)
+    expected.root.one("locator").one("tip").name=point.name
+    assert out.read_bytes()==expected.dumps(), "A name-only edit changed other locator data"
+    point.location.x+=1
+    part.name="new_housing"
+    part.location.x+=2
+    export_meshfile(out)
+    edited=wire.read(out)
+    loc=edited.root.one("locator").one("flash_point")
+    assert abs(loc.get("p")[0]-2)<1e-5 and loc.get("pa")==["Root"]
+    pieces=edited.root.one("object").one("new_housing").blocks("mesh")
+    assert len(pieces)==2 and abs(pieces[0].get("p")[0])<1e-5 and abs(pieces[1].get("p")[0]-2)<1e-5
+    good=out.read_bytes()
+
+    def rejected(*words):
+        check=backend.check_scene()
+        assert not check["ok"] and any(all(w in issue["message"] for w in words) for issue in check["issues"]),check
+        try:
+            export_meshfile(out)
+        except wire.FormatError as exc:
+            assert all(w in str(exc) for w in words),exc
+        else:
+            raise AssertionError("Unexpected export")
+        assert out.read_bytes()==good
+
+    for name,data in (("added_point",None),("added_part",first.data)):
+        extra=bpy.data.objects.new(name,data)
+        bpy.context.collection.objects.link(extra)
+        extra.select_set(True)
+        rejected(name,"0.1.0","imported model")
+        bpy.data.objects.remove(extra,do_unlink=True)
+    extra=part.copy()
+    bpy.context.collection.objects.link(extra)
+    extra.select_set(True)
+    rejected(extra.name,"0.1.0","imported model")
+    bpy.data.objects.remove(extra,do_unlink=True)
+    first.name="other_housing"
+    rejected(first.name,part.name)
+    print("HOI4 names passed: suffixes, locator and shape edits, positions, unsupported additions and conflicting names")
 
 
 def exercise(directory):
@@ -186,6 +253,7 @@ try:
     with tempfile.TemporaryDirectory() as temp:
         new_model(Path(temp))
         exercise(Path(temp))
+        exercise_names(Path(temp))
     print("HOI4 Blender smoke passed",bpy.app.version_string,prefix)
 finally:
     if not installed:
