@@ -20,6 +20,8 @@ Download the add-on ZIP from the [latest release](https://github.com/hoopsmc/hoi
 
 Version 0.1.0 lets you rename existing parts and locators, but cannot add new ones to an imported model.
 
+To keep the original beside a duplicate, select only the complete copy for export. **Check for HOI4** shows which Blender suffixes it will ignore. Names already ending in digits such as `vent.014` keep their original spelling. If a new numeric ending is ambiguous, give the object a distinct name such as `left_vent`.
+
 For a new model, select a mesh in Object Mode. Use **Set HOI4 Material** on each used material slot. Choose the shader and enter DDS filenames relative to the model folder. Apply scale before binding. For a skinned model, add an Armature modifier and vertex groups matching the bone names.
 
 ## Try an original model

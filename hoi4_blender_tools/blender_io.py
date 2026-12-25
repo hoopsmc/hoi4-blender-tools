@@ -3,6 +3,8 @@ import base64
 from contextlib import contextmanager
 import hashlib
 from pathlib import Path
+import re
+import warnings
 import bpy
 import numpy as np
 from mathutils import Matrix, Vector, Quaternion
@@ -41,21 +43,46 @@ def _linked(name,data):
     return obj
 
 
-def _export_name(obj,original):
+def _name_stem(name):
+    return re.sub(r"\.[0-9]{3,}\Z","",name)
+
+
+def _export_name(obj,original,issues=None):
     imported=obj.get("hoi4_import_name")
     if imported is None:
         if obj.get("hoi4_source") is not None and obj.name!=original:
             raise Failure(f"{obj.name}: reimport the model to distinguish a rename from a Blender suffix")
         return original
-    if obj.name==imported:
+    if obj.name in (imported,original):
         return original
+    name=obj.name
+    stem=_name_stem(name)
+    if stem!=name:
+        # A duplicate inherits the import name, but Blender reallocates
+        # numeric suffixes. Restore the *whole* file name, even e.g. tip.007.
+        if stem in (_name_stem(imported),_name_stem(original)):
+            name=original
+        else:
+            # A renamed part may itself have been duplicated. An unrelated
+            # object sharing the same base name is not evidence of that.
+            peer=bpy.data.objects.get(stem)
+            if (peer is None or peer.get("hoi4_source")!=obj.get("hoi4_source")
+                    or peer.get("hoi4_import_name")!=imported):
+                raise Failure(f"{obj.name}: cannot distinguish a numeric rename from a copy suffix. "
+                              "Choose a name without a trailing dot and three or more digits")
+            name=stem
+        message=f"Treating {obj.name} as a Blender copy of {name}. Ignoring the copy suffix"
+        if issues is None:
+            warnings.warn(message,stacklevel=2)
+        else:
+            issues.append(dict(severity="warning",code="COPY_SUFFIX",where=obj.name,message=message))
     try:
-        encoded=wire.wire_name(obj.name)
+        encoded=wire.wire_name(name)
     except UnicodeEncodeError as exc:
         raise Failure(f"{obj.name}: HOI4 names must use Latin-1 characters") from exc
     if encoded.startswith(b"["):
         raise Failure(f"{obj.name}: a HOI4 name cannot start with [")
-    return obj.name
+    return name
 
 
 def _rig(target=None):
@@ -398,7 +425,7 @@ def _at_rest(rigs):
         bpy.context.view_layer.update()
 
 
-def _location(empty):
+def _location(empty,issues=None):
     matrix=empty.matrix_world.copy()
     bone=None
     if empty.parent_type=="BONE" and empty.parent:
@@ -409,7 +436,7 @@ def _location(empty):
         matrix=(C @ _bind(rig,bone) @ C).inverted() @ matrix
     m=C @ matrix @ C
     t,q,s=m.decompose()
-    loc=wire.Block(_export_name(empty,empty.get("hoi4_name",empty.name)))
+    loc=wire.Block(_export_name(empty,empty.get("hoi4_name",empty.name),issues))
     loc.put("p","f",t)
     loc.put("q","f",(q.x,q.y,q.z,q.w))
     if any(abs(x-1)>1e-6 for x in s) or empty.get("hoi4_matrix",False):

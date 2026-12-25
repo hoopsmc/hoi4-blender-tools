@@ -46,7 +46,7 @@ def check_scene(*,target=None,selected=True,expected_fps=None,roots=()):
                 folders.add(Path(obj["hoi4_directory"]))
             if obj.get("hoi4_overrides"):
                 overrides[obj["hoi4_shape"],obj[PDX_MESHINDEX]]=dict(obj["hoi4_overrides"])
-        inspect("mesh",lambda:api.check(mesh_document(selected),roots=folders,overrides=overrides))
+        inspect("mesh",lambda:api.check(mesh_document(selected,name_issues=issues),roots=folders,overrides=overrides))
     active=target or bpy.context.active_object
     rig=active if active and active.type=="ARMATURE" else None
     if active and active.type=="MESH":
@@ -103,7 +103,7 @@ def _check_imported_members(objects):
                       f"Check new or duplicated objects: {', '.join(sorted(additions))}")
 
 
-def _rename_shapes(models,meshes):
+def _rename_shapes(models,meshes,issues):
     # Each material stream is a Blender object, but the file has one name
     # per shape. A sibling that kept its generated suffix must not undo an edit.
     shapes=models.blocks()
@@ -111,7 +111,7 @@ def _rename_shapes(models,meshes):
     for obj in meshes:
         index=obj["hoi4_shape_id"]
         original=shapes[index].name
-        name=_export_name(obj,original)
+        name=_export_name(obj,original,issues)
         if name!=original:
             if index in changed and changed[index]!=name:
                 raise Failure(f"{changed[index]} and {name} share one shape. Rename only one of its objects")
@@ -120,7 +120,7 @@ def _rename_shapes(models,meshes):
         shapes[index].name=name
 
 
-def mesh_document(selected=True):
+def mesh_document(selected=True,*,name_issues=None):
     meshes,locators,rigs=_members(selected)
     sources={o.get("hoi4_source") for o in meshes+locators} - {None}
     if len(sources)>1:
@@ -135,7 +135,7 @@ def mesh_document(selected=True):
         original_keys={(i,j) for i,s in enumerate(models.blocks()) for j,_ in enumerate(s.blocks("mesh"))}
         if scene_keys!=original_keys or len(scene_keys)!=len(meshes):
             raise Failure("Missing or repeated imported streams. Select the complete model")
-        _rename_shapes(models,meshes)
+        _rename_shapes(models,meshes,name_issues)
         loc=doc.root.one("locator",required=False)
         expected=len(loc.blocks()) if loc else 0
         if sorted(o.get("hoi4_locator_id",-1) for o in locators)!=list(range(expected)):
@@ -196,7 +196,7 @@ def mesh_document(selected=True):
                 if rig:
                     shape.entries.append(_skeleton(rig)[0])
         for o in locators:
-            candidate=_location(o)
+            candidate=_location(o,name_issues)
             if original:
                 if o.get("hoi4_original_locator")!=o["hoi4_locator_id"]:
                     raise Failure(f"{o.name}: imported locator reassigned")
@@ -216,7 +216,7 @@ def mesh_document(selected=True):
     return doc
 
 
-def _write(filepath,doc,*,plain_txt=False,**policy):
+def _write(filepath,doc,*,plain_txt=False,name_issues=(),**policy):
     path=Path(filepath)
     result=api.save(path,doc,roots=[path.parent],**policy)
     if not result["ok"]:
@@ -225,6 +225,7 @@ def _write(filepath,doc,*,plain_txt=False,**policy):
         text=deepcopy(doc)
         text.text=True
         path.with_suffix(".txt").write_bytes(text.dumps(canonical=True))
+    result["issues"].extend(name_issues)
     for warning in result["issues"]:
         print("HOI4",warning)
     return result
@@ -234,12 +235,13 @@ def export_meshfile(filepath,*,exp_mesh=True,exp_skel=True,exp_locs=True,exp_sel
                     as_blendshape=False,split_verts=False,sort_verts="+",plain_txt=False,debug_mode=False):
     if not exp_mesh or as_blendshape or split_verts or sort_verts not in ("+",None):
         raise Failure("Use indexed HOI4 triangles in source vertex order")
-    doc=mesh_document(exp_selected)
+    name_issues=[]
+    doc=mesh_document(exp_selected,name_issues=name_issues)
     if not exp_skel and any(s.blocks("skeleton") for s in doc.root.one("object").blocks()):
         raise Failure("Export would omit an armature")
     if not exp_locs and doc.root.one("locator",required=False) and doc.root.one("locator").blocks():
         raise Failure("Export would omit locators")
-    return _write(filepath,doc,plain_txt=plain_txt)
+    return _write(filepath,doc,plain_txt=plain_txt,name_issues=name_issues)
 
 
 def _curve_signatures(action):

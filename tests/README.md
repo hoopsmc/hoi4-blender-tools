@@ -22,6 +22,8 @@ Blender 5.1.2 and 5.2.2 LTS each installed the same ZIP in a separate local prof
 
 The name tests reserve object names before importing a two-material shape. They check that Blender's automatic suffixes stay out of an untouched file, that explicit renames and position changes survive, and that conflicting names or extra objects block export without changing the last good file.
 
+The copy tests duplicate a complete selection twice, save and reopen the Blender file, edit one locator and duplicate the renamed copy. They compare the exported bytes for single-material and two-material shapes, including original names ending in `.007` and `.014`. An ambiguous new suffix must produce the same diagnostic in the check and in the exporter.
+
 To check an installed copy, set `BLENDER_USER_EXTENSIONS` to an isolated extension directory before launching Blender. Install the ZIP into its `user_default` repository and append `-- --installed` to the smoke command. That mode verifies the module path before testing.
 
 ## Blender scenes

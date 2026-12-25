@@ -158,6 +158,89 @@ def exercise_names(directory):
     print("HOI4 names passed: suffixes, locator and shape edits, positions, unsupported additions and conflicting names")
 
 
+def exercise_copies(directory):
+    """Duplicate real Blender selections, including a rig and a parented point."""
+    failures=[]
+    for label,streams,shape_name,point_name in (
+        ("one",1,"single","socket"),("two",2,"housing","flame"),
+        ("numbered",2,"part.007","vent.014"),
+    ):
+        src=directory/f"{label}.mesh"
+        out=directory/f"{label}_copy.mesh"
+        doc=sample()
+        shape=doc.root.one("object").one("sample")
+        shape.name=shape_name
+        if streams==2:
+            shape.entries.insert(1,deepcopy(shape.one("mesh")))
+        doc.root.one("locator").one("tip").name=point_name
+        assert api.save(src,doc)["ok"]
+        bpy.ops.object.select_all(action="DESELECT")
+        data=import_meshfile(src)
+        originals=data["objects"]+data["locators"]+data["armatures"]
+        for obj in originals:
+            obj.select_set(True)
+        bpy.context.view_layer.objects.active=data["objects"][0]
+
+        def verify(stage,expected):
+            check=backend.check_scene()
+            if not check["ok"]:
+                failures.append((label,stage,[i["message"] for i in check["issues"] if i["severity"]=="error"]))
+                return
+            result=export_meshfile(out)
+            if out.read_bytes()!=expected:
+                failures.append((label,stage,"file changed"))
+            warnings=[i for i in check["issues"] if i["code"]=="COPY_SUFFIX"]
+            assert warnings==[i for i in result["issues"] if i["code"]=="COPY_SUFFIX"]
+            if stage=="copy of a rename":
+                assert any(f"replacement_{label}." in i["where"] and
+                           f"replacement_{label}" in i["message"] for i in warnings),warnings
+
+        original=src.read_bytes()
+        for generation in (1,2):
+            assert bpy.ops.object.duplicate()=={"FINISHED"}
+            assert len(bpy.context.selected_objects)==streams+2
+            assert all(not obj.select_get() for obj in originals)
+            verify(f"copy {generation}",original)
+        # The selection may include Blender's own suffixes on every object.
+        names=[obj.name for obj in bpy.context.selected_objects]
+        blend=directory/f"{label}_copies.blend"
+        bpy.ops.wm.save_as_mainfile(filepath=str(blend),compress=True)
+        bpy.ops.wm.open_mainfile(filepath=str(blend),load_ui=False)
+        bpy.ops.object.select_all(action="DESELECT")
+        for name in names:
+            bpy.data.objects[name].select_set(True)
+        verify("reopened",original)
+        point=next(obj for obj in bpy.context.selected_objects if obj.type=="EMPTY")
+        point.name=f"replacement_{label}"
+        expected=wire.read(src)
+        expected.root.one("locator").one(point_name).name=point.name
+        verify("one renamed locator",expected.dumps())
+        assert bpy.ops.object.duplicate()=={"FINISHED"}
+        verify("copy of a rename",expected.dumps())
+        if label=="one":
+            # An unrelated object with the same stem cannot explain this suffix.
+            unrelated=bpy.data.objects.new("unrelated",None)
+            bpy.context.collection.objects.link(unrelated)
+            copy=next(obj for obj in bpy.context.selected_objects if obj.type=="EMPTY")
+            copy.name="unrelated.1001"
+            previous=out.read_bytes()
+            report=backend.check_scene()
+            assert not report["ok"] and any(copy.name in i["message"] and "copy suffix" in i["message"]
+                                            for i in report["issues"]),report
+            try:
+                export_meshfile(out)
+            except wire.FormatError as exc:
+                assert copy.name in str(exc) and "copy suffix" in str(exc)
+            else:
+                raise AssertionError("Ambiguous suffix was silently exported")
+            assert out.read_bytes()==previous
+            copy.name="outlet.42"
+            expected.root.one("locator").blocks()[0].name=copy.name
+            verify("short numeric rename",expected.dumps())
+    assert not failures,failures
+    print("HOI4 duplicate selections passed: one and two streams, numbered originals, two generations, reopen and rename")
+
+
 def exercise(directory):
     mesh=directory/"sample.mesh"
     anim=directory/"sample.anim"
@@ -254,6 +337,7 @@ try:
         new_model(Path(temp))
         exercise(Path(temp))
         exercise_names(Path(temp))
+        exercise_copies(Path(temp))
     print("HOI4 Blender smoke passed",bpy.app.version_string,prefix)
 finally:
     if not installed:
