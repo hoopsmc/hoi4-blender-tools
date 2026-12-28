@@ -19,6 +19,13 @@ def test_mesh():
         return stream([(a,b,c),(x,c,d)],m)
     normal=build(a)
     assert len(normal.get("p"))//3 == 4
+    # Some files omit the optional bounds. Reconstruct them without changing the source.
+    unboxed=build(a)
+    unboxed.entries.remove(unboxed.one("aabb"))
+    rebuilt=stream([(a,b,c),(a,c,d)],m,source=unboxed)
+    assert not unboxed.blocks("aabb")
+    assert list(rebuilt.one("aabb").get("min"))==[0,0,0]
+    assert list(rebuilt.one("aabb").get("max"))==[1,1,0]
     for other in (replace(a,vertex=8),replace(a,normal=(0,1,0)),replace(a,tangent=(1,0,0,-1)),
                   replace(a,uv=((0,0),(2,-1)))):
         assert len(build(other).get("p"))//3==5

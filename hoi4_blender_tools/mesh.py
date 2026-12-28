@@ -103,7 +103,7 @@ def stream(triangles, material, *, name="stream", source=None):
             removed.append("skin")
         if unknown or removed:
             raise FormatError(f"{name}: rebuilding would discard fields {unknown+removed}")
-        if same:
+        if same and source.blocks("aabb"):
             result.replace(box,deepcopy(source.one("aabb")))
     if source is None or source.get("boundingsphere") is not None:
         if same:
