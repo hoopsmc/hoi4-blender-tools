@@ -81,14 +81,14 @@
 ## Install in three steps
 
 > [!TIP]
-> The 3D models workflow of [HOI4 Agentic Setup](https://github.com/hoopsmc/HOI4-Mod-Setup/releases/latest) installs the add-on for you, in Blender 5.1 or 5.2. To install it by hand:
+> The 3D models workflow of [HOI4 Agentic Setup](https://github.com/hoopsmc/HOI4-Mod-Setup/releases/latest) installs the add-on for you, in Blender 5.1, 5.2 or 5.3. To install it by hand:
 
 1. Download `hoi4_blender_tools-*.zip` from the [latest release](https://github.com/hoopsmc/hoi4-blender-tools/releases/latest). Do not unpack it.
-2. In Blender 5.1 or 5.2, open **Edit → Preferences → Get Extensions**, open the menu at the top right, choose **Install from Disk** and pick the ZIP.
+2. In Blender 5.1, 5.2 or 5.3, open **Edit → Preferences → Get Extensions**, open the menu at the top right, choose **Install from Disk** and pick the ZIP.
 3. In the 3D Viewport press **N**, open the **HOI4** tab and import with **File → Import → Hearts of Iron IV (.mesh)**.
 
 > [!NOTE]
-> Tested in Blender 5.1.2 and 5.2.2 LTS. The add-on works offline. Version 0.1.0 lets you rename existing parts and locators, but cannot add new ones to an imported model.
+> Tested in Blender 5.1.2, 5.2.2 LTS and 5.3.1. The add-on works offline. Version 0.1.0 lets you rename existing parts and locators, but cannot add new ones to an imported model.
 
 ## Edit a unit
 
