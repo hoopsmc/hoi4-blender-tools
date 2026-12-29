@@ -1,5 +1,9 @@
 # Changes
 
+## 0.1.1
+
+- Open meshes that have no stored bounding box. The importer calculates the bounds from the vertices and leaves the source file untouched.
+
 ## 0.1.0
 
 Install `hoi4_blender_tools-0.1.0.zip` in Blender 5.1 or 5.2. Open **Edit → Preferences → Get Extensions**, choose **Install from Disk** from the menu and select the ZIP. In the 3D Viewport, press **N** and open the **HOI4** tab.

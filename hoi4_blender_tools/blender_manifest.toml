@@ -1,6 +1,6 @@
 schema_version = "1.0.0"
 id = "hoi4_blender_tools"
-version = "0.1.0"
+version = "0.1.1"
 name = "HOI4 Blender Tools"
 tagline = "Edit and check Hearts of Iron IV models and animations"
 maintainer = "Hoops McCann"

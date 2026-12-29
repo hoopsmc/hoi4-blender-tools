@@ -88,7 +88,7 @@
 3. In the 3D Viewport press **N**, open the **HOI4** tab and import with **File → Import → Hearts of Iron IV (.mesh)**.
 
 > [!NOTE]
-> Tested in Blender 5.1.2, 5.2.2 LTS and 5.3.1. The add-on works offline. Version 0.1.0 lets you rename existing parts and locators, but cannot add new ones to an imported model.
+> Tested in Blender 5.1.2, 5.2.2 LTS and 5.3.1. The add-on works offline. It lets you rename existing parts and locators, but cannot add new ones to an imported model.
 
 ## Edit a unit
 
