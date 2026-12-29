@@ -1,5 +1,5 @@
 """HOI4 Blender Tools. The portable modules do not import Blender."""
-__version__ = "0.1.0"
+__version__ = "0.1.1"
 
 
 def register():
