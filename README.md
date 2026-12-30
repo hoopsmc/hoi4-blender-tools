@@ -13,14 +13,16 @@
 </p>
 
 <p align="center">
-  <a href="https://hoi4factory.app/wiki/tools/blender"><b>Blender guide</b></a> · <a href="https://hoi4factory.app/wiki/tools">All guides</a> · <a href="#hoi4-factory-tools">Tools</a>
+  <a href="https://hoi4factory.app/wiki/tools/blender"><b>Blender guide</b></a> · <a href="https://hoi4factory.app/wiki/tools">All guides</a> · <a href="#hoi4-factory-tools">Compare tools</a>
 </p>
 
 <p align="center">
   <a href="https://github.com/hoopsmc/hoi4-blender-tools/releases/latest"><img alt="Release" src="https://img.shields.io/github/v/release/hoopsmc/hoi4-blender-tools?label=Release&logo=github&color=2ea44f"></a>
   <a href="LICENSE"><img alt="License" src="https://img.shields.io/github/license/hoopsmc/hoi4-blender-tools"></a>
+  <a href="https://discord.gg/rAXesGcT2t"><img alt="Discord" src="https://img.shields.io/badge/Discord-Join%20Community-7289da?logo=discord&logoColor=white"></a>
   <a href="https://www.youtube.com/@ChaosRedux"><img alt="YouTube" src="https://img.shields.io/badge/YouTube-Chaos%20Redux-ff0000?logo=youtube&logoColor=white"></a>
   <a href="https://ko-fi.com/hoopsmccann"><img alt="Ko-fi" src="https://img.shields.io/badge/Ko--fi-Support%20the%20Project-ff5e5b?logo=kofi&logoColor=white"></a>
+  <a href="https://github.com/hoopsmc/hoi4-blender-tools/issues"><img alt="Issues" src="https://img.shields.io/badge/Bugs%20%26%20Ideas-Issues-24292f?logo=github&logoColor=white"></a>
 </p>
 
 <p align="center">
@@ -29,11 +31,10 @@
   <a href="#install-in-three-steps">Install</a> ·
   <a href="docs/python.md">Python</a> ·
   <a href="docs/format.md">Format notes</a> ·
-  <a href="CHANGELOG.md">Changelog</a> ·
-  <a href="https://github.com/hoopsmc/hoi4-blender-tools/issues">Issues</a>
+  <a href="CHANGELOG.md">Changelog</a>
 </p>
 
-Choose **3D models** in [HOI4 Agentic Setup](https://github.com/hoopsmc/HOI4-Mod-Setup/releases/latest) to install the add-on in Blender 5.1, 5.2 or 5.3. Start with the [Scout aircraft](#try-the-scout) to inspect the mesh and its textures in Blender.
+Choose **3D models** in [HOI4 Agentic Setup](https://github.com/hoopsmc/HOI4-Mod-Setup/releases/latest) to install the add-on in Blender 5.1, 5.2 or 5.3. The [Scout aircraft](#try-the-scout) shows how a mesh and its textures look in Blender.
 
 <p align="center">
   <img src="docs/images/banner.webp" width="100%" alt="HOI4 Blender Tools, with the Scout aircraft rendered in Blender">
@@ -92,7 +93,8 @@ Choose **3D models** in [HOI4 Agentic Setup](https://github.com/hoopsmc/HOI4-Mod
 
 ## Install in three steps
 
-To install the add-on manually, follow these steps.
+> [!TIP]
+> The 3D models workflow in [HOI4 Agentic Setup](https://github.com/hoopsmc/HOI4-Mod-Setup/releases/latest) installs the add-on in Blender 5.1, 5.2 or 5.3. For a manual installation, follow these steps.
 
 1. Download `hoi4_blender_tools-*.zip` from the [latest release](https://github.com/hoopsmc/hoi4-blender-tools/releases/latest). Do not unpack it.
 2. In Blender 5.1, 5.2 or 5.3, open **Edit → Preferences → Get Extensions**, open the menu at the top right, choose **Install from Disk** and pick the ZIP.
@@ -178,7 +180,7 @@ The package and its SHA-256 checksum are written to `dist/`.
 | [HOI4 Portraits for ComfyUI](https://github.com/hoopsmc/comfyui-hoi4-portraits) | Turns reference photos into painted leader portraits. | Desktop Setup with ComfyUI or RunPod |
 | [HOI4 Blender Tools](https://github.com/hoopsmc/hoi4-blender-tools) | Imports, checks and exports models and animations. | Desktop Setup’s 3D workflow or separate add-on |
 | [HOI4 Live Tools](https://github.com/hoopsmc/HOI4-Live-Tools) | Lets an agent playtest a mod in the running game. | Desktop Setup on Windows and macOS. Separate Linux reader |
-| [HOI4 Script Extender](https://github.com/hoopsmc/hoi4-script-extender) | Lets scripts react to battles and change terrain. | Separate Windows install |
+| [HOI4 Script Extender](https://github.com/hoopsmc/hoi4-script-extender) | Lets scripts react to battles and change terrain. | [Downloads and supported platforms](https://github.com/hoopsmc/hoi4-script-extender/releases/latest) |
 | [HOI4 Engine Accelerator](https://github.com/hoopsmc/hoi4-engine-accelerator) | Explores faster simulation for playtests. | Experimental, no release yet |
 | [ChaosX Bot](https://github.com/hoopsmc/chaosx-discord-bot) | Answers questions about Chaos Redux and Factory tools in Discord. | Separate Discord bot |
 
