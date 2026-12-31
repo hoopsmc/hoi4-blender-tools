@@ -9,29 +9,17 @@
 </p>
 
 <p align="center">
-  <a href="https://hoi4factory.app"><img src="https://hoi4factory.app/img/workshop/cards/website.gif" width="100%" alt="HOI4 Factory website · Tools, downloads and tutorials"></a>
-</p>
-
-<p align="center">
-  <a href="https://hoi4factory.app/wiki/tools/blender"><b>Blender guide</b></a> · <a href="https://hoi4factory.app/wiki/tools">All guides</a> · <a href="#hoi4-factory-tools">Compare tools</a>
+  <a href="https://hoi4factory.app"><img src="https://hoi4factory.app/img/workshop/cards/website.gif" width="100%" alt="HOI4 Factory website"></a>
+  <a href="https://hoi4factory.app/wiki/tools/blender"><img src="https://hoi4factory.app/img/workshop/cards/docs.gif" width="100%" alt="Documentation"></a>
+  <a href="https://discord.gg/rAXesGcT2t"><img src="https://hoi4factory.app/img/workshop/cards/discord.gif" width="100%" alt="HOI4 Factory Discord"></a>
+  <a href="https://www.youtube.com/@ChaosRedux"><img src="https://hoi4factory.app/img/workshop/cards/youtube.gif" width="100%" alt="Chaos Redux on YouTube"></a>
 </p>
 
 <p align="center">
   <a href="https://github.com/hoopsmc/hoi4-blender-tools/releases/latest"><img alt="Release" src="https://img.shields.io/github/v/release/hoopsmc/hoi4-blender-tools?label=Release&logo=github&color=2ea44f"></a>
   <a href="LICENSE"><img alt="License" src="https://img.shields.io/github/license/hoopsmc/hoi4-blender-tools"></a>
-  <a href="https://discord.gg/rAXesGcT2t"><img alt="Discord" src="https://img.shields.io/badge/Discord-Join%20Community-7289da?logo=discord&logoColor=white"></a>
-  <a href="https://www.youtube.com/@ChaosRedux"><img alt="YouTube" src="https://img.shields.io/badge/YouTube-Chaos%20Redux-ff0000?logo=youtube&logoColor=white"></a>
   <a href="https://ko-fi.com/hoopsmccann"><img alt="Ko-fi" src="https://img.shields.io/badge/Ko--fi-Support%20the%20Project-ff5e5b?logo=kofi&logoColor=white"></a>
   <a href="https://github.com/hoopsmc/hoi4-blender-tools/issues"><img alt="Issues" src="https://img.shields.io/badge/Bugs%20%26%20Ideas-Issues-24292f?logo=github&logoColor=white"></a>
-</p>
-
-<p align="center">
-  <a href="https://github.com/hoopsmc/hoi4-blender-tools/releases/latest">Download</a> ·
-  <a href="#what-it-does">What it does</a> ·
-  <a href="#install-in-three-steps">Install</a> ·
-  <a href="docs/python.md">Python</a> ·
-  <a href="docs/format.md">Format notes</a> ·
-  <a href="CHANGELOG.md">Changelog</a>
 </p>
 
 Choose **3D models** in [HOI4 Agentic Setup](https://github.com/hoopsmc/HOI4-Mod-Setup/releases/latest) to install the add-on in Blender 5.1, 5.2 or 5.3. The [Scout aircraft](#try-the-scout) shows how a mesh and its textures look in Blender.
@@ -86,10 +74,6 @@ Choose **3D models** in [HOI4 Agentic Setup](https://github.com/hoopsmc/HOI4-Mod
     </td>
   </tr>
 </table>
-
-<p align="center">
-  <a href="https://discord.gg/rAXesGcT2t"><img src="https://hoi4factory.app/img/workshop/cards/discord.gif" width="100%" alt="Join the HOI4 Factory Discord"></a>
-</p>
 
 ## Install in three steps
 
@@ -189,6 +173,8 @@ python -B scripts/package.py
 The package and its SHA-256 checksum are written to `dist/`.
 
 ## HOI4 Factory tools
+
+The wiki has a guide to [this tool](https://hoi4factory.app/wiki/tools/blender) and to [all the others](https://hoi4factory.app/wiki/tools).
 
 | Tool | What it does | How to get it |
 | --- | --- | --- |
