@@ -1,5 +1,9 @@
 # Changes
 
+## Unreleased
+
+- New `contact` command: finds a held mesh below the floor and a planted foot that slips, between the keys of a clip as well as on them.
+
 ## 0.1.1
 
 - Open meshes that have no stored bounding box. The importer calculates the bounds from the vertices and leaves the source file untouched.
