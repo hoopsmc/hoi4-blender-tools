@@ -150,7 +150,26 @@ python -m \
   --out unit_copy.mesh
 ```
 
-Each command prints JSON and returns exit code 1 on a blocking error. Omit `--fps` to accept the rate in the file. The command-line writer requires a separate destination.
+`check` and `roundtrip` print JSON and return exit code 1 on a blocking error. Omit `--fps` to accept the rate in the file. The command-line writer requires a separate destination.
+
+## Check held equipment and planted feet
+
+A clip can be right on every key and still cut the floor or slide a foot between two. `contact` samples between the keys, as the game blends them, and prints one line for each held mesh and planted bone. It needs NumPy.
+
+```sh
+python -m \
+  hoi4_blender_tools.cli \
+  contact unit_death.anim \
+  --rig unit.mesh \
+  --held Shield=unit_shield.mesh \
+  --planted LeftFoot
+```
+
+```text
+ERROR BELOW_FLOOR clip=unit_death object=Shield:unit_shield first=key 38 of 88 (1.233s) deepest=-0.472735 at key 79 (2.600s)
+```
+
+`--held` takes the bone that holds the mesh. The floor is the height 0, or `--floor`. A foot counts as planted between two keys on which it stays in place. Its slip is then measured halfway. Keys count from 1. Add `--json` for the same results as data.
 
 ## Documentation
 

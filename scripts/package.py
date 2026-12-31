@@ -8,7 +8,7 @@ import zipfile
 
 ROOT = Path(__file__).resolve().parents[1]
 PACKAGE = ROOT / "hoi4_blender_tools"
-NAMES = ("__init__.py","api.py","cli.py","gfx.py","motion.py","wire.py","worker.py",
+NAMES = ("__init__.py","api.py","cli.py","contacts.py","gfx.py","motion.py","wire.py","worker.py",
          "blender_export.py","blender_io.py","mesh.py","rig.py","ui.py","blender_manifest.toml","LICENSE")
 
 

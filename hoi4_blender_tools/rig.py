@@ -80,7 +80,10 @@ class Rig:
 
     def world(self,clip,frame,mapping=None):
         mapping = self.track_order(clip) if mapping is None else mapping
-        local = clip.pose(frame)
+        return self.compose(clip.pose(frame), mapping)
+
+    def compose(self,local,mapping):
+        """World transforms of one pose given as local records in the clip's track order."""
         out = np.empty_like(self.rest)
         for row in self.order:
             m = matrix(*local[mapping[row]])
