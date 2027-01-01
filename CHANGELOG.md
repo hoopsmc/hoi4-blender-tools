@@ -1,6 +1,6 @@
 # Changes
 
-## Unreleased
+## 0.1.2
 
 - New `contact` command: finds a held mesh below the floor and a planted foot that slips, between the keys of a clip as well as on them.
 
