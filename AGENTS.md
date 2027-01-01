@@ -20,4 +20,9 @@ python -B scripts/package.py            # the add-on as a zip in dist/
 ```
 `scripts/blender_smoke.py` runs inside Blender. Run it for a change on the Blender side, and look at the imported model: a passed test does not show a wrong rotation or a missing texture.
 
-One change for each pull request, with its documentation. A tag `v<version>` that matches `blender_manifest.toml` makes a draft release.
+One change for each pull request, with its documentation. A tag `v<version>` that matches `hoi4_blender_tools/blender_manifest.toml` makes a draft release.
+
+## Run and project state
+
+- Run `python -m hoi4_blender_tools.cli check unit.mesh --gfx unit.gfx` with your own mesh and matching graphics definition.
+- Read `CHANGELOG.md` for shipped behavior and GitHub issues and pull requests for planned changes. The CLI and Blender smoke script are the local helpers. There are no bundled agent skills.
