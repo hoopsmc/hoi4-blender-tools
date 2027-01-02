@@ -86,14 +86,14 @@ A mounted archer of a fantasy mod in development and rifle infantry in the look 
 The add-on edits and checks models. To make a new one from a picture, the 3D workflow in [HOI4 Agentic Setup](https://github.com/hoopsmc/HOI4-Mod-Setup/releases/latest) uses an online service, Tripo or Meshy. You need one of them. The cards open our guide.
 
 <p align="center">
-  <a href="https://hoi4factory.app/wiki/tools/kit-3d-units#tripo"><img src="https://hoi4factory.app/img/workshop/tool-pages/card-tripo.png" width="100%" alt="Tripo makes the 3D model of a unit from your picture: picture, model and finished tank"></a>
+  <a href="https://hoi4factory.app/wiki/tools/kit-3d-units#tripo"><img src="https://hoi4factory.app/img/workshop/tool-pages/card-tripo.gif" width="100%" alt="Tripo makes the 3D model of a unit from your picture"></a>
 </p>
 
 <p align="center">
-  <a href="https://hoi4factory.app/wiki/tools/kit-3d-units#meshy"><img src="https://hoi4factory.app/img/workshop/tool-pages/card-meshy.png" width="100%" alt="Meshy is the other service for the step from picture to 3D model"></a>
+  <a href="https://hoi4factory.app/wiki/tools/kit-3d-units#meshy"><img src="https://hoi4factory.app/img/workshop/tool-pages/card-meshy.gif" width="100%" alt="Meshy is the other service for the step from picture to 3D model"></a>
 </p>
 
-Referral links: [Tripo](https://studio.tripo3d.ai/?utm_source=creator_invite&utm_medium=linkcopy&utm_campaign=referral_landing_page&invite_code=WZ7AIS&uid=2251799817726814) and [Meshy](https://www.meshy.ai/?utm_source=meshy&utm_medium=referral-program&utm_content=PDYWQV&share_type=invite-friends). We get a bonus when you sign up through them.
+Referral links: [Tripo](https://studio.tripo3d.ai/?utm_source=creator_invite&utm_medium=linkcopy&utm_campaign=referral_landing_page&invite_code=WZ7AIS&uid=2251799817726814) and [Meshy](https://www.meshy.ai/?utm_source=meshy&utm_medium=referral-program&utm_content=PDYWQV&share_type=invite-friends). You get a bonus when you sign up through them: Tripo gives you 30 extra credits and up to 90% off, Meshy gives you 500 extra credits after your first payment for a plan (January 2027). We get a bonus too.
 
 ## Install in three steps
 
