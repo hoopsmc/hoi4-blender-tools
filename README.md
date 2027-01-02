@@ -30,7 +30,7 @@ Choose **3D models** in [HOI4 Agentic Setup](https://github.com/hoopsmc/HOI4-Mod
 </p>
 
 <p align="center">
-  <img src="https://hoi4factory.app/img/workshop/units-3d.gif" width="100%" alt="A mounted archer shooting at the gallop, and three riflemen advancing and firing">
+  <img src="docs/images/units.webp" width="100%" alt="A mounted archer shooting at the gallop, and three riflemen advancing and firing">
 </p>
 
 A mounted archer of a fantasy mod in development and rifle infantry in the look of the First World War, both drawn from their finished game files. The <a href="https://steamcommunity.com/sharedfiles/filedetails/?id=3867467431">HOI4 3D Workflow</a> shows the way from a picture to a moving unit.
