@@ -10,7 +10,6 @@
 
 <p align="center">
   <a href="https://hoi4factory.app"><img src="https://hoi4factory.app/img/workshop/cards/website.gif" width="100%" alt="HOI4 Factory website"></a>
-  <a href="https://hoi4factory.app/wiki/tools/blender"><img src="https://hoi4factory.app/img/workshop/cards/docs.gif" width="100%" alt="Documentation"></a>
   <a href="https://discord.gg/rAXesGcT2t"><img src="https://hoi4factory.app/img/workshop/cards/discord.gif" width="100%" alt="HOI4 Factory Discord"></a>
   <a href="https://www.youtube.com/@ChaosRedux"><img src="https://hoi4factory.app/img/workshop/cards/youtube.gif" width="100%" alt="Chaos Redux on YouTube"></a>
 </p>
@@ -23,7 +22,7 @@
   <a href="https://github.com/hoopsmc/hoi4-blender-tools/issues"><img alt="Issues" src="https://img.shields.io/badge/Bugs%20%26%20Ideas-Issues-24292f?logo=github&logoColor=white"></a>
 </p>
 
-Choose **3D models** in [HOI4 Agentic Setup](https://github.com/hoopsmc/HOI4-Mod-Setup/releases/latest) to install the add-on in Blender 5.1, 5.2 or 5.3. The [Scout aircraft](#try-the-scout) shows how a mesh and its textures look in Blender.
+Choose **3D models** in [HOI4 Agentic Setup](https://github.com/hoopsmc/HOI4-Mod-Setup/releases/latest) to install the add-on in Blender 5.1, 5.2 or 5.3. The [Scout aircraft](#try-the-scout) shows how a mesh and its textures look in Blender. Everything else is in the [documentation](https://hoi4factory.app/wiki/tools/blender).
 
 <p align="center">
   <img src="docs/images/banner.webp" width="100%" alt="HOI4 Blender Tools, with the Scout aircraft rendered in Blender">
